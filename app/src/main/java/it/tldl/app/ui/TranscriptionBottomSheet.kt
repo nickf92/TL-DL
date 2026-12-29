@@ -12,6 +12,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
@@ -29,12 +30,8 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.style.TextAlign
@@ -70,18 +67,6 @@ fun TranscriptionBottomSheet(
 ) {
     var isAppOpened by remember { mutableStateOf(false) }
     val openAppLabel = stringResource(R.string.action_open_app)
-
-    val nestedScrollConnection = remember {
-        object : NestedScrollConnection {
-            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                if (available.y < -35f && !isAppOpened) {
-                    isAppOpened = true
-                    onOpenApp()
-                }
-                return Offset.Zero
-            }
-        }
-    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -135,7 +120,12 @@ fun TranscriptionBottomSheet(
             onChooseModel = onChooseModel,
             onPlayAudioClick = onPlayAudioClick,
             onSeekAudio = onSeekAudio,
-            modifier = Modifier.nestedScroll(nestedScrollConnection)
+            onOpenApp = {
+                if (!isAppOpened) {
+                    isAppOpened = true
+                    onOpenApp()
+                }
+            }
         )
     }
 }
@@ -158,6 +148,8 @@ fun TranscriptionSheetContent(
     subtitle: String? = null,
     /** Offered under a result, e.g. for a saved transcription; null hides it. */
     onDelete: (() -> Unit)? = null,
+    /** Opens the app from the header; null hides it, e.g. when the sheet is already in the app. */
+    onOpenApp: (() -> Unit)? = null,
 ) {
     val haptics = LocalHapticFeedback.current
     val snackbarHostState = remember { SnackbarHostState() }
@@ -174,15 +166,25 @@ fun TranscriptionSheetContent(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             // Which voice message this is: the app it came from and, once known, its length.
-            Column(modifier = Modifier.fillMaxWidth()) {
-                Text(text = title, style = MaterialTheme.typography.titleLarge)
-                val shownSubtitle = subtitle ?: playback.durationMs.takeIf { it > 0 }?.let(::formatPlaybackTime)
-                if (shownSubtitle != null) {
-                    Text(
-                        text = shownSubtitle,
-                        style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(text = title, style = MaterialTheme.typography.titleLarge)
+                    val shownSubtitle = subtitle ?: playback.durationMs.takeIf { it > 0 }?.let(::formatPlaybackTime)
+                    if (shownSubtitle != null) {
+                        Text(
+                            text = shownSubtitle,
+                            style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                if (onOpenApp != null) {
+                    IconButton(onClick = onOpenApp) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.OpenInNew,
+                            contentDescription = stringResource(R.string.action_open_app)
+                        )
+                    }
                 }
             }
 
