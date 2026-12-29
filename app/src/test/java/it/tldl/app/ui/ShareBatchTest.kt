@@ -46,6 +46,14 @@ class ShareBatchTest {
     }
 
     @Test
+    fun `a single finished note is singular`() {
+        assertEquals(
+            "1 completato · 1 in coda",
+            batchSummary(listOf(TranscriptionState.Success("a"), TranscriptionState.Queued))
+        )
+    }
+
+    @Test
     fun `no summary for a single note`() {
         assertNull(batchSummary(listOf(TranscriptionState.Queued)))
         assertNull(batchSummary(emptyList()))

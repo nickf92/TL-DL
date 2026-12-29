@@ -4,12 +4,14 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
+import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
+import androidx.core.os.bundleOf
 import it.tldl.app.core.session.TranscriptionSession
 import it.tldl.app.core.session.TranscriptionSessions
 import kotlinx.coroutines.CoroutineScope
@@ -59,6 +61,13 @@ class TranscriptionService : Service() {
         const val ACTION_CANCEL = "ACTION_CANCEL"
         /** Id of a [TranscriptionSession] request, also passed to the result screen. */
         const val EXTRA_REQUEST_ID = "EXTRA_REQUEST_ID"
+
+        /** Removes the result notification of request [id], now read; another request's one stays. */
+        fun dismissResult(context: Context, id: Long) {
+            val manager = context.getSystemService(NotificationManager::class.java) ?: return
+            val shown = manager.activeNotifications.firstOrNull { it.id == NOTIFICATION_ID }?.notification ?: return
+            if (shown.extras.getLong(EXTRA_REQUEST_ID, -1L) == id) manager.cancel(NOTIFICATION_ID)
+        }
     }
 
     override fun onCreate() {
@@ -76,7 +85,7 @@ class TranscriptionService : Service() {
         when (intent?.action) {
             ACTION_START -> {
                 // Every startForegroundService needs its startForeground, even if work is already running.
-                enterForeground(buildNotification(NotificationContent(TITLE_IN_PROGRESS, "Preparazione..."), 0))
+                enterForeground(buildNotification(NotificationContent(TITLE_IN_PROGRESS, TEXT_WAITING), 0))
                 if (watchJob?.isActive != true) watchJob = serviceScope.launch { watchSession() }
             }
             ACTION_CANCEL -> {
@@ -116,12 +125,13 @@ class TranscriptionService : Service() {
     /** No work left: the notification shows the last result, without keeping the service alive. */
     private fun finishForeground() {
         val id = notifiedRequestId
-        val result = id?.let { resultContent(session.observe(it)?.value, session.sourceOf(it)) }
+        // Already read in the sheet: nothing to notify.
+        val result = id?.takeUnless { session.wasSeen(it) }?.let { resultContent(session.observe(it)?.value, session.sourceOf(it)) }
         if (result != null) {
             updateNotification(result, 100, isFinished = true)
             ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_DETACH)
         } else {
-            // Cancelled, or nothing ran: no result to open.
+            // Seen, cancelled, or nothing ran: no result to open.
             ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         }
         stopSelf()
@@ -141,7 +151,7 @@ class TranscriptionService : Service() {
     override fun onTimeout(startId: Int, fgsType: Int) {
         session.current.value?.let { session.cancel(it) }
         updateNotification(
-            NotificationContent(TITLE_FAILED, "Interrotta: tempo massimo superato"), 0, isFinished = true
+            NotificationContent(TITLE_FAILED, TEXT_TIMED_OUT), 0, isFinished = true
         )
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_DETACH)
         stopSelf()
@@ -164,10 +174,10 @@ class TranscriptionService : Service() {
             try {
                 val channel = NotificationChannel(
                     CHANNEL_ID,
-                    "Trascrizione Audio TL;DL",
+                    CHANNEL_NAME,
                     NotificationManager.IMPORTANCE_LOW
                 ).apply {
-                    description = "Mostra l'avanzamento della trascrizione vocale in background"
+                    description = CHANNEL_DESCRIPTION
                 }
                 val manager = getSystemService(NotificationManager::class.java)
                 manager?.createNotificationChannel(channel)
@@ -192,12 +202,13 @@ class TranscriptionService : Service() {
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle(content.title)
             .setContentText(content.text)
-            .setSmallIcon(android.R.drawable.ic_btn_speak_now)
+            .setSmallIcon(it.tldl.app.R.drawable.ic_stat_tldl)
             .setCategory(NotificationCompat.CATEGORY_PROGRESS)
             .setOnlyAlertOnce(true)
             .setContentIntent(pendingIntent)
             .setOngoing(!isFinished)
             .setAutoCancel(isFinished)
+            .addExtras(bundleOf(EXTRA_REQUEST_ID to (notifiedRequestId ?: -1L)))
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
 
         if (!isFinished) {
@@ -215,7 +226,7 @@ class TranscriptionService : Service() {
             builder.setProgress(100, progress, isIndeterminate)
             builder.addAction(
                 android.R.drawable.ic_menu_close_clear_cancel,
-                "Annulla",
+                ACTION_LABEL_CANCEL,
                 cancelPendingIntent
             )
         } else {
@@ -227,13 +238,13 @@ class TranscriptionService : Service() {
             builder.setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             builder.setPublicVersion(
                 NotificationCompat.Builder(this, CHANNEL_ID)
-                    .setSmallIcon(android.R.drawable.ic_btn_speak_now)
+                    .setSmallIcon(it.tldl.app.R.drawable.ic_stat_tldl)
                     .setContentTitle(if (content.title == TITLE_FAILED) TITLE_FAILED else TITLE_DONE)
                     .build()
             )
             builder.addAction(
                 android.R.drawable.ic_menu_view,
-                "Apri",
+                ACTION_LABEL_OPEN,
                 pendingIntent
             )
         }

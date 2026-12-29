@@ -1,14 +1,12 @@
 package it.tldl.app
 
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -17,18 +15,29 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import it.tldl.app.core.audio.SharedAudioImporter
+import it.tldl.app.core.service.ErrorReason
 import it.tldl.app.core.service.TranscriptionService
 import it.tldl.app.core.service.TranscriptionState
 import it.tldl.app.core.session.TranscriptionSession
 import it.tldl.app.core.session.TranscriptionSessions
+import it.tldl.app.ui.copyText
+import it.tldl.app.ui.SheetBatch
+import it.tldl.app.ui.SheetPlayback
 import it.tldl.app.ui.TranscriptionBottomSheet
 import it.tldl.app.ui.batchLabel
 import it.tldl.app.ui.batchSummary
+import it.tldl.app.ui.sheetTitle
+import it.tldl.app.ui.sheetUiState
 import it.tldl.app.ui.unfinished
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.launch
 
 class TransparentShareActivity : ComponentActivity() {
 
@@ -38,19 +47,27 @@ class TransparentShareActivity : ComponentActivity() {
     }
 
     private lateinit var session: TranscriptionSession
-    /** The transcriptions this sheet owns, one per shared voice note, in queue order. */
+    /** The transcriptions this sheet owns, one per shared voice message, in queue order. */
     private var requestIds: List<Long> = emptyList()
     /** Which of [requestIds] the sheet shows. */
-    private val selected = mutableIntStateOf(0)
+    private var selected by mutableIntStateOf(0)
     /** The transcription shown: the only one whose audio the player reads. */
-    private val requestId: Long? get() = requestIds.getOrNull(selected.intValue)
+    private val requestId: Long? get() = requestIds.getOrNull(selected)
     private var activeMediaPlayer: android.media.MediaPlayer? = null
+    private var canAskNotifications by mutableStateOf(false)
+
+    private val notificationsLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { isGranted ->
+        if (!isGranted) Toast.makeText(this, R.string.notifications_denied, Toast.LENGTH_LONG).show()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        val audioUris: List<Uri> = sharedAudioUris(intent)
+        val audioUris = sharedAudioUris(intent)
 
+        canAskNotifications = NotificationPermission.shouldAsk(this)
         session = TranscriptionSessions.get(this)
         // After a rotation, or reopened from the notification: the same transcriptions.
         val restored = savedInstanceState?.getLongArray(KEY_REQUEST_IDS)?.toList()
@@ -58,34 +75,49 @@ class TransparentShareActivity : ComponentActivity() {
         // The process was restarted: the transcriptions it ran are gone.
         requestIds = restored.filter { session.observe(it) != null }
         val lost = restored.isNotEmpty() && requestIds.isEmpty()
-        selected.intValue = savedInstanceState?.getInt(KEY_SELECTED) ?: 0
 
-        if (savedInstanceState == null && requestIds.isEmpty() && audioUris.isNotEmpty()) {
+        if (savedInstanceState == null && restored.isEmpty() && audioUris.isNotEmpty()) {
             // Submitted in order: the session transcribes them one after the other.
             val source = sharingAppName()
             requestIds = audioUris.map { submit(it, source) }
+            startTranscriptionService()
             ShareShortcuts.reportUsed(this)
         }
-        selected.intValue = selected.intValue.coerceIn(0, (requestIds.size - 1).coerceAtLeast(0))
+        selected = (savedInstanceState?.getInt(KEY_SELECTED) ?: 0).coerceIn(0, (requestIds.size - 1).coerceAtLeast(0))
 
         val noRequest: StateFlow<TranscriptionState> = MutableStateFlow(
             TranscriptionState.Error(
-                if (lost) "Trascrizione non più disponibile" else "Nessun file audio ricevuto"
+                getString(if (lost) R.string.sheet_expired else R.string.sheet_no_audio),
+                ErrorReason.UNREADABLE_AUDIO
             )
         )
 
+        // With the sheet on screen the results need no notification; one shown meanwhile goes away.
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                requestIds.forEach { id ->
+                    launch {
+                        // Every result, also the one after a retry.
+                        session.observe(id)?.filter { it.isTerminal }?.collect {
+                            session.markSeen(id)
+                            TranscriptionService.dismissResult(this@TransparentShareActivity, id)
+                        }
+                    }
+                }
+            }
+        }
+
         setContent {
             it.tldl.app.ui.theme.TLDLTheme {
-                val index = selected.intValue
-                val shownId = requestIds.getOrNull(index)
+                val shownId = requestId
                 val state by remember(shownId) { shownId?.let { session.observe(it) } ?: noRequest }.collectAsState()
-                // Every note of the batch, for the summary line.
+                // Every voice message of the share, for the summary line.
                 val batchStates = requestIds.map { id -> (session.observe(id) ?: noRequest).collectAsState().value }
                 var isAudioPlaying by remember { mutableStateOf(false) }
                 var playbackPositionMs by remember { mutableLongStateOf(0L) }
                 var playbackDurationMs by remember { mutableLongStateOf(0L) }
 
-                // Another note shown: its own audio, from the start.
+                // Another voice message shown: its own audio, from the start.
                 LaunchedEffect(shownId) {
                     releasePlayer()
                     isAudioPlaying = false
@@ -107,22 +139,6 @@ class TransparentShareActivity : ComponentActivity() {
                     } while (isAudioPlaying)
                 }
 
-                val progressPercent = when (state) {
-                    is TranscriptionState.Transcribing -> (state as TranscriptionState.Transcribing).progress
-                    is TranscriptionState.Decoding -> 0
-                    is TranscriptionState.Success -> 100
-                    else -> 0
-                }
-
-                val transcribedText = when (state) {
-                    is TranscriptionState.Transcribing -> (state as TranscriptionState.Transcribing).partialText
-                    is TranscriptionState.Success -> (state as TranscriptionState.Success).text
-                    is TranscriptionState.Error -> "Errore: ${(state as TranscriptionState.Error).message}"
-                    is TranscriptionState.Cancelled -> "Trascrizione annullata"
-                    else -> ""
-                }
-
-                val isFinished = state.isTerminal
                 // Read again at every state change: the audio is ready once copied.
                 val isAudioAvailable = requestId?.let { id -> session.audioOf(id) } != null
 
@@ -136,13 +152,14 @@ class TransparentShareActivity : ComponentActivity() {
                 }
 
                 TranscriptionBottomSheet(
-                    progressPercent = progressPercent,
-                    transcribedText = transcribedText,
-                    isFinished = isFinished,
-                    isPlayingAudio = isAudioPlaying,
-                    isAudioAvailable = isAudioAvailable,
-                    playbackPositionMs = playbackPositionMs,
-                    playbackDurationMs = playbackDurationMs,
+                    title = sheetTitle(requestId?.let { id -> session.sourceOf(id) }),
+                    uiState = sheetUiState(state),
+                    playback = SheetPlayback(
+                        isAvailable = isAudioAvailable,
+                        isPlaying = isAudioPlaying,
+                        positionMs = playbackPositionMs,
+                        durationMs = playbackDurationMs,
+                    ),
                     onCopyClick = { textToCopy ->
                         copyToClipboard(textToCopy)
                     },
@@ -167,8 +184,9 @@ class TransparentShareActivity : ComponentActivity() {
                     onDismiss = {
                         finish()
                     },
-                    onGoToSettings = {
+                    onChooseModel = {
                         val intent = Intent(this@TransparentShareActivity, MainActivity::class.java)
+                            .putExtra(MainActivity.EXTRA_OPEN_SETTINGS, true)
                         startActivity(intent)
                         finish()
                     },
@@ -189,20 +207,31 @@ class TransparentShareActivity : ComponentActivity() {
                         }
                         finish()
                     },
+                    onRetryClick = {
+                        if (requestId?.let { session.retry(it) } == true) startTranscriptionService()
+                    },
+                    onEnableNotifications = if (canAskNotifications) ({
+                        NotificationPermission.markAsked(this)
+                        canAskNotifications = false
+                        notificationsLauncher.launch(NotificationPermission.NAME)
+                    }) else null,
                     onCancelClick = {
                         requestId?.let { session.cancel(it) }
-                        // With other notes still running, stay to show them.
-                        if (unfinished(requestIds) { session.observe(it)?.value ?: TranscriptionState.Cancelled }.isEmpty()) finish()
+                        // With other voice messages still running, stay to show them.
+                        if (unfinished(requestIds, ::stateOf).isEmpty()) finish()
                     },
-                    isQueued = state is TranscriptionState.Queued || state is TranscriptionState.Idle,
-                    batchLabel = batchLabel(index, requestIds.size),
-                    batchSummary = batchSummary(batchStates),
-                    onPreviousClick = if (index > 0) ({ selected.intValue = index - 1 }) else null,
-                    onNextClick = if (index < requestIds.size - 1) ({ selected.intValue = index + 1 }) else null,
-                    onCancelAllClick = if (requestIds.size > 1) ({
-                        unfinished(requestIds) { session.observe(it)?.value ?: TranscriptionState.Cancelled }.forEach { session.cancel(it) }
-                        finish()
-                    }) else null
+                    batch = batchLabel(selected, requestIds.size)?.let { label ->
+                        SheetBatch(
+                            label = label,
+                            summary = batchSummary(batchStates),
+                            onPreviousClick = if (selected > 0) ({ selected -= 1 }) else null,
+                            onNextClick = if (selected < requestIds.size - 1) ({ selected += 1 }) else null,
+                            onCancelAllClick = {
+                                unfinished(requestIds, ::stateOf).forEach { session.cancel(it) }
+                                finish()
+                            }
+                        )
+                    }
                 )
             }
         }
@@ -235,7 +264,7 @@ class TransparentShareActivity : ComponentActivity() {
     private fun toggleAudioPlayback(onStateChanged: (Boolean) -> Unit) {
         val player = preparedPlayer { onStateChanged(false) }
         if (player == null) {
-            Toast.makeText(this, "Impossibile riprodurre l'audio", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, R.string.player_error, Toast.LENGTH_SHORT).show()
             onStateChanged(false)
             return
         }
@@ -253,7 +282,7 @@ class TransparentShareActivity : ComponentActivity() {
             }
         } catch (e: Exception) {
             android.util.Log.e("TransparentShareActivity", "Error playing audio file", e)
-            Toast.makeText(this, "Impossibile riprodurre l'audio", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, R.string.player_error, Toast.LENGTH_SHORT).show()
             onStateChanged(false)
         }
     }
@@ -261,7 +290,7 @@ class TransparentShareActivity : ComponentActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putLongArray(KEY_REQUEST_IDS, requestIds.toLongArray())
-        outState.putInt(KEY_SELECTED, selected.intValue)
+        outState.putInt(KEY_SELECTED, selected)
     }
 
     override fun onDestroy() {
@@ -279,6 +308,8 @@ class TransparentShareActivity : ComponentActivity() {
         } catch (e: Exception) {}
         activeMediaPlayer = null
     }
+
+    private fun stateOf(id: Long): TranscriptionState = session.observe(id)?.value ?: TranscriptionState.Cancelled
 
     /** Every audio file of a share, one or several, in the order they were shared. */
     private fun sharedAudioUris(intent: Intent?): List<Uri> = when (intent?.action) {
@@ -313,35 +344,36 @@ class TransparentShareActivity : ComponentActivity() {
         }
     }
 
-    /** Queues the shared audio in the session and keeps the process in the foreground for it. */
+    /** Queues the shared audio in the session. */
     private fun submit(uri: Uri, source: String?): Long {
         val appContext = applicationContext
         val resolver = contentResolver
-        val id = session.submit(source = source) {
+        return session.submit(source = source) {
             val target = SharedAudioImporter.cacheFileFor(appContext.cacheDir, resolver.getType(uri))
             SharedAudioImporter.import(resolver, uri, target)
         }
-        val intent = Intent(appContext, TranscriptionService::class.java).apply {
+    }
+
+    /** Keeps the process in the foreground for the session's work. */
+    private fun startTranscriptionService() {
+        val intent = Intent(applicationContext, TranscriptionService::class.java).apply {
             action = TranscriptionService.ACTION_START
         }
         try {
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-                appContext.startForegroundService(intent)
+                applicationContext.startForegroundService(intent)
             } else {
-                appContext.startService(intent)
+                applicationContext.startService(intent)
             }
         } catch (e: Exception) {
             // The transcription still runs, only without the foreground notification.
             android.util.Log.e("TransparentShareActivity", "Cannot start the foreground service", e)
         }
-        return id
     }
 
     private fun copyToClipboard(text: String) {
-        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        val clip = ClipData.newPlainText("Trascrizione Vocale", text)
-        clipboard.setPrimaryClip(clip)
-        Toast.makeText(this, "Testo copiato negli appunti!", Toast.LENGTH_SHORT).show()
+        // The sheet confirms the copy where Android does not (see systemConfirmsCopy).
+        copyText(this, getString(R.string.clip_label_transcription), text)
     }
 
     private fun shareText(text: String) {
@@ -350,6 +382,6 @@ class TransparentShareActivity : ComponentActivity() {
             putExtra(Intent.EXTRA_TEXT, text)
             type = "text/plain"
         }
-        startActivity(Intent.createChooser(sendIntent, "Condividi testo trascritto"))
+        startActivity(Intent.createChooser(sendIntent, getString(R.string.share_transcription)))
     }
 }

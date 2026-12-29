@@ -11,10 +11,24 @@ internal const val TITLE_IN_PROGRESS = "Trascrizione in corso"
 internal const val TITLE_DONE = "Trascrizione completata"
 internal const val TITLE_FAILED = "Trascrizione non riuscita"
 
+// The service's texts stay here and not in strings.xml: the Robolectric tests of the service
+// run without the app's resources.
+internal const val TEXT_WAITING = "In attesa…"
+internal const val TEXT_PREPARING = "Preparo l'audio…"
+internal const val TEXT_TIMED_OUT = "Interrotta: ci voleva troppo tempo"
+/** Errors as the user reads them, in the sheet and in the notification: the technical cause is in the log. */
+internal const val TEXT_AUDIO_UNREADABLE = "Impossibile leggere il vocale. Prova a condividerlo di nuovo."
+internal const val TEXT_AUDIO_UNSUPPORTED = "Il telefono non riesce a leggere questo file audio."
+internal const val TEXT_FAILED = "Qualcosa non ha funzionato durante la trascrizione."
+internal const val ACTION_LABEL_CANCEL = "Annulla"
+internal const val ACTION_LABEL_OPEN = "Apri"
+internal const val CHANNEL_NAME = "Trascrizioni"
+internal const val CHANNEL_DESCRIPTION = "Avanzamento e risultato delle trascrizioni dei vocali"
+
 /** The notification while [state] runs, or null when it is not a progress state. */
 internal fun progressContent(state: TranscriptionState): NotificationContent? = when (state) {
-    TranscriptionState.Queued -> NotificationContent(TITLE_IN_PROGRESS, "In attesa...")
-    TranscriptionState.Decoding -> NotificationContent(TITLE_IN_PROGRESS, "Decodifica audio...")
+    TranscriptionState.Queued -> NotificationContent(TITLE_IN_PROGRESS, TEXT_WAITING)
+    TranscriptionState.Decoding -> NotificationContent(TITLE_IN_PROGRESS, TEXT_PREPARING)
     is TranscriptionState.Transcribing -> NotificationContent(TITLE_IN_PROGRESS, "${state.progress}%")
     else -> null
 }

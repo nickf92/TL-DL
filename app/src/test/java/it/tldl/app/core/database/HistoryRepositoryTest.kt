@@ -71,7 +71,7 @@ class HistoryRepositoryTest {
     @Test
     fun `database is never opened while persistent history is disabled`() = runTest {
         var opened = 0
-        val repo = HistoryRepository(daoProvider = { opened++; null }, isOptInEnabled = false)
+        val repo = HistoryRepository(daoProvider = { opened++; DaoState.KeyLost }, isOptInEnabled = false)
 
         repo.saveTranscription("audio.m4a", "Testo")
         repo.getRecentTranscriptions()
@@ -85,11 +85,173 @@ class HistoryRepositoryTest {
     @Test
     fun `database is opened once when persistent history is enabled`() = runTest {
         var opened = 0
-        val repo = HistoryRepository(daoProvider = { opened++; null }, isOptInEnabled = true)
+        val dao = io.mockk.mockk<TranscriptionDao>(relaxed = true)
+        val repo = HistoryRepository(daoProvider = { opened++; DaoState.Open(dao) }, isOptInEnabled = true)
 
         repo.saveTranscription("audio.m4a", "Testo")
         repo.getRecentTranscriptions()
 
         assertEquals(1, opened)
+        assertEquals(HistoryAvailability.AVAILABLE, repo.availability.value)
+    }
+
+    @Test
+    fun `an unavailable database is tried again on the next access`() = runTest {
+        var opened = 0
+        val dao = io.mockk.mockk<TranscriptionDao>(relaxed = true)
+        val repo = HistoryRepository(
+            daoProvider = {
+                opened++
+                if (opened == 1) DaoState.Unavailable(IllegalStateException("KeyStore occupato")) else DaoState.Open(dao)
+            },
+            isOptInEnabled = true
+        )
+
+        repo.getRecentTranscriptions()
+        assertEquals(HistoryAvailability.UNAVAILABLE, repo.availability.value)
+
+        repo.saveTranscription("audio.m4a", "Testo")
+
+        assertEquals(2, opened)
+        assertEquals(HistoryAvailability.AVAILABLE, repo.availability.value)
+        io.mockk.coVerify(exactly = 1) { dao.insert(any()) }
+    }
+
+    @Test
+    fun `a lost key is reported apart from an empty history`() = runTest {
+        val repo = HistoryRepository(daoProvider = { DaoState.KeyLost }, isOptInEnabled = true)
+
+        val items = repo.getRecentTranscriptions()
+
+        assertTrue(items.isEmpty())
+        assertEquals(HistoryAvailability.KEY_LOST, repo.availability.value)
+    }
+
+    @Test
+    fun `reset deletes the store and the next access opens a new one`() = runTest {
+        var reset = 0
+        var lost = true
+        val dao = io.mockk.mockk<TranscriptionDao>(relaxed = true)
+        val repo = HistoryRepository(
+            daoProvider = { if (lost) DaoState.KeyLost else DaoState.Open(dao) },
+            isOptInEnabled = true,
+            resetStore = { reset++; lost = false }
+        )
+        repo.getRecentTranscriptions()
+
+        repo.resetPersistentHistory()
+        repo.saveTranscription("audio.m4a", "Testo")
+
+        assertEquals(1, reset)
+        assertEquals(HistoryAvailability.AVAILABLE, repo.availability.value)
+        io.mockk.coVerify(exactly = 1) { dao.insert(any()) }
+    }
+
+    @Test
+    fun `turning history off can delete the saved transcriptions and their key`() = runTest {
+        var reset = 0
+        val repo = HistoryRepository(
+            daoProvider = { DaoState.Open(io.mockk.mockk(relaxed = true)) },
+            isOptInEnabled = true,
+            resetStore = { reset++ },
+            savedStoreExists = { reset == 0 }
+        )
+        assertTrue(repo.hasSavedHistory())
+
+        repo.disablePersistentHistory(deleteSaved = true)
+
+        assertFalse(repo.isOptInEnabled)
+        assertEquals(1, reset)
+        assertFalse(repo.hasSavedHistory())
+    }
+
+    @Test
+    fun `turning history off can keep the saved transcriptions hidden`() = runTest {
+        var reset = 0
+        val dao = io.mockk.mockk<TranscriptionDao>(relaxed = true)
+        val repo = HistoryRepository(
+            daoProvider = { DaoState.Open(dao) },
+            isOptInEnabled = true,
+            resetStore = { reset++ },
+            savedStoreExists = { true }
+        )
+
+        repo.disablePersistentHistory(deleteSaved = false)
+        repo.getRecentTranscriptions()
+
+        assertFalse(repo.isOptInEnabled)
+        assertEquals(0, reset)
+        assertTrue(repo.hasSavedHistory())
+        io.mockk.coVerify(exactly = 0) { dao.getAll() }
+    }
+
+    @Test
+    fun `deleting the saved history leaves nothing visible`() = runTest {
+        var available = false
+        val repo = HistoryRepository(
+            daoProvider = {
+                if (available) DaoState.Open(io.mockk.mockk(relaxed = true))
+                else DaoState.Unavailable(IllegalStateException("KeyStore occupato"))
+            },
+            isOptInEnabled = true
+        )
+        repo.saveTranscription("memoria.m4a", "Solo in memoria")
+        available = true
+        repo.saveTranscription("salvata.m4a", "Salvata")
+
+        repo.disablePersistentHistory(deleteSaved = true)
+
+        assertTrue(repo.getRecentTranscriptions().isEmpty())
+    }
+
+    @Test
+    fun `transcriptions set aside do not stay visible in memory`() = runTest {
+        val repo = HistoryRepository(
+            daoProvider = { DaoState.Open(io.mockk.mockk(relaxed = true)) },
+            isOptInEnabled = true
+        )
+        repo.saveTranscription("salvata.m4a", "Salvata")
+
+        repo.disablePersistentHistory(deleteSaved = false)
+
+        assertTrue(repo.getRecentTranscriptions().isEmpty())
+    }
+
+    @Test
+    fun `turning history on saves the transcriptions kept in memory once, in their order`() = runTest {
+        val inserted = mutableListOf<TranscriptionEntity>()
+        val dao = io.mockk.mockk<TranscriptionDao>(relaxed = true)
+        io.mockk.coEvery { dao.insert(capture(inserted)) } returns 1L
+        val repo = HistoryRepository(daoProvider = { DaoState.Open(dao) }, isOptInEnabled = false)
+        repo.saveTranscription("prima.m4a", "Prima")
+        repo.saveTranscription("seconda.m4a", "Seconda")
+
+        repo.saveSessionTranscriptions()
+        assertTrue(inserted.isEmpty()) // still off: nothing is saved
+
+        repo.isOptInEnabled = true
+        repo.saveSessionTranscriptions()
+        repo.saveSessionTranscriptions()
+
+        assertEquals(listOf("prima.m4a", "seconda.m4a"), inserted.map { it.fileName })
+        // Negative ids are only for the memory: the database gives its own.
+        assertTrue(inserted.all { it.id == 0L })
+        repo.isOptInEnabled = false
+        assertTrue(repo.getRecentTranscriptions().isEmpty())
+    }
+
+    @Test
+    fun `a transcription that cannot be saved stays in memory`() = runTest {
+        val dao = io.mockk.mockk<TranscriptionDao>(relaxed = true)
+        io.mockk.coEvery { dao.insert(any()) } throws IllegalStateException("Disco pieno")
+        val repo = HistoryRepository(daoProvider = { DaoState.Open(dao) }, isOptInEnabled = false)
+        repo.saveTranscription("audio.m4a", "Testo")
+
+        repo.isOptInEnabled = true
+        val result = runCatching { repo.saveSessionTranscriptions() }
+
+        assertTrue(result.isFailure)
+        repo.isOptInEnabled = false
+        assertEquals(listOf("audio.m4a"), repo.getRecentTranscriptions().map { it.fileName })
     }
 }

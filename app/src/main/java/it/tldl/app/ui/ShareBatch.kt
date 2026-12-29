@@ -2,6 +2,19 @@ package it.tldl.app.ui
 
 import it.tldl.app.core.service.TranscriptionState
 
+/** One of several voice messages shared at once: which one is shown, and the way to the others. */
+data class SheetBatch(
+    /** "Vocale 2 di 5". */
+    val label: String,
+    /** Where the whole batch is, such as "2 completati · 3 in coda". */
+    val summary: String?,
+    /** Shows the previous or next voice message; null at either end. */
+    val onPreviousClick: (() -> Unit)?,
+    val onNextClick: (() -> Unit)?,
+    /** Stops every unfinished voice message. */
+    val onCancelAllClick: () -> Unit,
+)
+
 /** "Vocale 2 di 5" for one of several shared voice notes; null for a single one. */
 internal fun batchLabel(index: Int, total: Int): String? =
     if (total <= 1 || index !in 0 until total) null else "Vocale ${index + 1} di $total"
@@ -16,7 +29,7 @@ internal fun batchSummary(states: List<TranscriptionState>): String? {
     val queued = states.count { it is TranscriptionState.Queued || it is TranscriptionState.Idle }
     val running = states.size - done - queued
     return buildList {
-        if (done > 0) add("$done completati")
+        if (done > 0) add(if (done == 1) "1 completato" else "$done completati")
         if (running > 0) add("$running in corso")
         if (queued > 0) add("$queued in coda")
     }.joinToString(" · ")
