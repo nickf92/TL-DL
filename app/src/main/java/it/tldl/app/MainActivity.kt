@@ -583,7 +583,12 @@ fun HistoryScreen(
                 modifier = Modifier.padding(bottom = 16.dp)
             )
             HomeNotice.HISTORY_OFF -> HistoryOffRow(
-                onEnable = { viewModel.toggleHistoryOptIn(true) },
+                onEnable = {
+                    // Those just deleted go now: turning the history on saves the ones still in memory.
+                    pendingDeletes.forEach { viewModel.deleteHistoryItem(it) }
+                    snackbarHostState.currentSnackbarData?.dismiss()
+                    viewModel.toggleHistoryOptIn(true)
+                },
                 modifier = Modifier.padding(bottom = 8.dp)
             )
             HomeNotice.NONE -> {}

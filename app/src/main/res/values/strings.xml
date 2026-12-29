@@ -61,7 +61,7 @@
     <string name="welcome_step_share">In WhatsApp o Telegram tieni premuto un vocale, tocca Condividi e scegli TL;DL.</string>
     <string name="welcome_step_read">Leggi il testo, copialo o condividilo.</string>
     <string name="welcome_step_number">%1$d.</string>
-    <string name="history_off">Le trascrizioni non vengono salvate.</string>
+    <string name="history_off">Le trascrizioni restano solo finché l\'app è aperta.</string>
     <string name="history_off_enable">Attiva</string>
     <string name="history_key_lost_title">Cronologia salvata non leggibile</string>
     <string name="history_key_lost_body">La chiave che protegge la cronologia non c\'è più, per esempio dopo un ripristino o un trasferimento su un altro telefono. Le trascrizioni salvate non si possono decifrare. Finché non decidi, non viene cancellato nulla.</string>

@@ -120,6 +120,14 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
             try {
                 val repo = it.tldl.app.core.database.HistoryRepository.getInstance(getApplication())
                 repo.isOptInEnabled = _isHistoryOptInEnabled.value
+                try {
+                    repo.saveSessionTranscriptions()
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (t: Throwable) {
+                    // The saved history is shown anyway; those in memory are tried again next time.
+                    Log.e("SettingsViewModel", "Failed to save the transcriptions in memory", t)
+                }
                 val flow = repo.getHistoryFlow()
                 _historyAvailability.value =
                     if (_isHistoryOptInEnabled.value) repo.availability.value

@@ -1,6 +1,8 @@
 package it.tldl.app.core.database
 
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicLong
 
 /** The encrypted history store, or why it cannot be used now. */
@@ -127,6 +129,28 @@ class HistoryRepository(
         synchronized(sessionMemoryStore) {
             sessionMemoryStore.add(0, entity.copy(id = nextSessionId.getAndDecrement()))
             sessionFlow.value = sessionMemoryStore.toList()
+        }
+    }
+
+    /**
+     * Moves the transcriptions kept in memory to the encrypted history, once it can be used:
+     * those on screen when the history is turned on, or made while it was unavailable.
+     */
+    suspend fun saveSessionTranscriptions() {
+        val dao = persistentDao() ?: return
+        // Not cancellable: a transcription is never left half moved, or moved twice.
+        withContext(NonCancellable) {
+            while (true) {
+                val item = synchronized(sessionMemoryStore) { sessionMemoryStore.lastOrNull()?.also { sessionMemoryStore.remove(it) } } ?: break
+                try {
+                    dao.insert(item.copy(id = 0))
+                } catch (t: Throwable) {
+                    synchronized(sessionMemoryStore) { sessionMemoryStore.add(item) }
+                    throw t
+                } finally {
+                    synchronized(sessionMemoryStore) { sessionFlow.value = sessionMemoryStore.toList() }
+                }
+            }
         }
     }
 
