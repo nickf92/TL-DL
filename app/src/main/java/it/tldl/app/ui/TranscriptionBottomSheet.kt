@@ -65,7 +65,9 @@ fun TranscriptionBottomSheet(
     onPlayAudioClick: () -> Unit = {},
     /** Moves the playback to the given position, in ms. */
     onSeekAudio: (Long) -> Unit = {},
-    onOpenApp: () -> Unit = {}
+    onOpenApp: () -> Unit = {},
+    /** Transcribes the same audio again after an error. */
+    onRetryClick: () -> Unit = {}
 ) {
     var isAppOpened by remember { mutableStateOf(false) }
     val openAppLabel = stringResource(R.string.action_open_app)
@@ -122,6 +124,7 @@ fun TranscriptionBottomSheet(
             onChooseModel = onChooseModel,
             onPlayAudioClick = onPlayAudioClick,
             onSeekAudio = onSeekAudio,
+            onRetryClick = onRetryClick,
             onOpenApp = {
                 if (!isAppOpened) {
                     isAppOpened = true
@@ -152,6 +155,7 @@ fun TranscriptionSheetContent(
     onDelete: (() -> Unit)? = null,
     /** Opens the app from the header; null hides it, e.g. when the sheet is already in the app. */
     onOpenApp: (() -> Unit)? = null,
+    onRetryClick: () -> Unit = {},
 ) {
     val haptics = LocalHapticFeedback.current
     val snackbarHostState = remember { SnackbarHostState() }
@@ -290,6 +294,10 @@ fun TranscriptionSheetContent(
                         onPlayAudioClick = onPlayAudioClick,
                         onSeekAudio = onSeekAudio,
                         onClose = onClose,
+                        // Only while the audio is still here.
+                        primaryAction = if (state.canRetry && playback.isAvailable) {
+                            stringResource(R.string.action_retry) to onRetryClick
+                        } else null,
                         isError = true
                     )
                     SheetUiState.Cancelled -> MessageScreen(
@@ -567,4 +575,4 @@ private fun SheetPreview(uiState: SheetUiState, playback: SheetPlayback = PREVIE
 @Preview(name = "Nessun parlato") @Composable private fun NoSpeechPreview() = SheetPreview(SheetUiState.NoSpeech)
 @Preview(name = "Nessun modello") @Composable private fun NoModelPreview() = SheetPreview(SheetUiState.NoModel)
 @Preview(name = "Errore") @Composable private fun FailedPreview() =
-    SheetPreview(SheetUiState.Failed("Impossibile leggere il file audio"), SheetPlayback())
+    SheetPreview(SheetUiState.Failed("Qualcosa non ha funzionato durante la trascrizione.", canRetry = true))

@@ -17,6 +17,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import it.tldl.app.core.audio.SharedAudioImporter
+import it.tldl.app.core.service.ErrorReason
 import it.tldl.app.core.service.TranscriptionService
 import it.tldl.app.core.service.TranscriptionState
 import it.tldl.app.core.session.TranscriptionSession
@@ -29,7 +30,7 @@ import it.tldl.app.ui.sheetUiState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 
 class TransparentShareActivity : ComponentActivity() {
@@ -77,7 +78,8 @@ class TransparentShareActivity : ComponentActivity() {
                 TranscriptionState.Error(
                     if (requestId == null) getString(R.string.sheet_no_audio)
                     // The process was restarted: the transcription it ran is gone.
-                    else getString(R.string.sheet_expired)
+                    else getString(R.string.sheet_expired),
+                    ErrorReason.UNREADABLE_AUDIO
                 )
             )
 
@@ -85,9 +87,11 @@ class TransparentShareActivity : ComponentActivity() {
         requestId?.let { id ->
             lifecycleScope.launch {
                 repeatOnLifecycle(Lifecycle.State.STARTED) {
-                    requestState.first { it.isTerminal }
-                    session.markSeen(id)
-                    TranscriptionService.dismissResult(this@TransparentShareActivity, id)
+                    // Every result, also the one after a retry.
+                    requestState.filter { it.isTerminal }.collect {
+                        session.markSeen(id)
+                        TranscriptionService.dismissResult(this@TransparentShareActivity, id)
+                    }
                 }
             }
         }
@@ -180,6 +184,9 @@ class TransparentShareActivity : ComponentActivity() {
                             overridePendingTransition(R.anim.slide_in_up, R.anim.slide_out_top)
                         }
                         finish()
+                    },
+                    onRetryClick = {
+                        if (requestId?.let { session.retry(it) } == true) startTranscriptionService()
                     },
                     onCancelClick = {
                         requestId?.let { session.cancel(it) }
@@ -277,20 +284,24 @@ class TransparentShareActivity : ComponentActivity() {
             val target = SharedAudioImporter.cacheFileFor(appContext.cacheDir, resolver.getType(uri))
             SharedAudioImporter.import(resolver, uri, target)
         }
-        val intent = Intent(appContext, TranscriptionService::class.java).apply {
+        startTranscriptionService()
+        return id
+    }
+
+    private fun startTranscriptionService() {
+        val intent = Intent(applicationContext, TranscriptionService::class.java).apply {
             action = TranscriptionService.ACTION_START
         }
         try {
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-                appContext.startForegroundService(intent)
+                applicationContext.startForegroundService(intent)
             } else {
-                appContext.startService(intent)
+                applicationContext.startService(intent)
             }
         } catch (e: Exception) {
             // The transcription still runs, only without the foreground notification.
             android.util.Log.e("TransparentShareActivity", "Cannot start the foreground service", e)
         }
-        return id
     }
 
     private fun copyToClipboard(text: String) {

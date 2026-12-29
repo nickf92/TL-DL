@@ -2,6 +2,10 @@ package it.tldl.app.core.session
 
 import it.tldl.app.core.service.ErrorReason
 import it.tldl.app.core.service.MissingModelException
+import it.tldl.app.core.audio.UnsupportedAudioException
+import it.tldl.app.core.service.TEXT_AUDIO_UNREADABLE
+import it.tldl.app.core.service.TEXT_AUDIO_UNSUPPORTED
+import it.tldl.app.core.service.TEXT_FAILED
 import it.tldl.app.core.service.TranscriptionState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -36,7 +40,7 @@ class TranscriptionSession(
 
     private class Request(
         val id: Long,
-        val submittedAt: Long,
+        var submittedAt: Long,
         val source: String?,
         val import: Deferred<Result<File>>,
     ) {
@@ -108,6 +112,24 @@ class TranscriptionSession(
     fun audioOf(id: Long): File? =
         synchronized(lock) { requests[id] }?.audio?.takeIf { it.exists() }
 
+    /**
+     * Transcribes the audio of the failed request [id] again, under the same id. Returns false
+     * when there is nothing to try again: it did not fail, or its audio is gone.
+     */
+    fun retry(id: Long): Boolean {
+        val request = synchronized(lock) {
+            val request = requests[id] ?: return false
+            if (request.state.value !is TranscriptionState.Error || request.audio?.exists() != true) return false
+            request.submittedAt = clock()
+            request.seen = false
+            request.state.value = TranscriptionState.Queued
+            request
+        }
+        _busy.value = true
+        queue.trySend(request)
+        return true
+    }
+
     /** Stops request [id]: it ends as [TranscriptionState.Cancelled] and no later state is shown. */
     fun cancel(id: Long) {
         val request = synchronized(lock) {
@@ -141,7 +163,7 @@ class TranscriptionSession(
     private suspend fun run(request: Request) {
         val audio = try {
             request.import.await().getOrElse {
-                setState(request, TranscriptionState.Error("Impossibile leggere il file audio"))
+                setState(request, TranscriptionState.Error(TEXT_AUDIO_UNREADABLE, ErrorReason.UNREADABLE_AUDIO))
                 null
             }
         } catch (e: CancellationException) {
@@ -164,7 +186,7 @@ class TranscriptionSession(
             _current.value = null
         }
         if (!request.state.value.isTerminal) {
-            setState(request, TranscriptionState.Error("Trascrizione interrotta"))
+            setState(request, TranscriptionState.Error(TEXT_FAILED))
         }
         updateBusy()
     }
@@ -176,8 +198,11 @@ class TranscriptionSession(
             throw e
         } catch (t: Throwable) {
             // Also a native library that fails to load: the request ends, the session goes on.
-            val reason = if (t is MissingModelException) ErrorReason.NO_MODEL else ErrorReason.OTHER
-            setState(request, TranscriptionState.Error(t.message ?: "Errore sconosciuto", reason))
+            setState(request, when (t) {
+                is MissingModelException -> TranscriptionState.Error(t.message ?: TEXT_FAILED, ErrorReason.NO_MODEL)
+                is UnsupportedAudioException -> TranscriptionState.Error(TEXT_AUDIO_UNSUPPORTED, ErrorReason.UNREADABLE_AUDIO)
+                else -> TranscriptionState.Error(TEXT_FAILED)
+            })
         }
     }
 

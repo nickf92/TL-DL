@@ -3,6 +3,9 @@ package it.tldl.app.core.audio
 import kotlinx.coroutines.CancellationException
 import java.io.File
 
+/** No decoder can read the audio. */
+class UnsupportedAudioException(message: String, cause: Throwable) : Exception(message, cause)
+
 /**
  * Decodes shared audio to 16 kHz mono PCM with the system's MediaCodec, which reads every
  * format voice notes come in (Opus/OGG, AAC/M4A, MP3, AMR, WAV, FLAC). FFmpegKit was removed
@@ -37,7 +40,7 @@ open class AudioEngine(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                throw Exception("Formato audio non supportato: ${e.message}", e)
+                throw UnsupportedAudioException("Formato audio non supportato: ${e.message}", e)
             }
             return
         }
@@ -56,7 +59,7 @@ open class AudioEngine(
             } catch (fallbackEx: CancellationException) {
                 throw fallbackEx
             } catch (fallbackEx: Exception) {
-                throw Exception("Entrambi i decoder hanno fallito. Primario: ${e.message}, Fallback: ${fallbackEx.message}", fallbackEx)
+                throw UnsupportedAudioException("Entrambi i decoder hanno fallito. Primario: ${e.message}, Fallback: ${fallbackEx.message}", fallbackEx)
             }
         }
     }

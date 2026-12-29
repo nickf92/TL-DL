@@ -3,6 +3,7 @@ package it.tldl.app.core.session
 import android.content.ComponentCallbacks2
 import android.content.Context
 import android.content.res.Configuration
+import android.util.Log
 import androidx.annotation.VisibleForTesting
 import it.tldl.app.core.audio.AudioProcessor
 import it.tldl.app.core.audio.SharedAudioImporter
@@ -11,6 +12,7 @@ import it.tldl.app.core.stt.LocalTextCleaner
 import it.tldl.app.core.stt.ModelManager
 import it.tldl.app.core.stt.SherpaOnnxEngine
 import it.tldl.app.core.stt.TranscriptionPipeline
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -68,7 +70,15 @@ object TranscriptionSessions {
                 // The session owns the audio: the result screen plays it back.
                 deleteInputAfterUse = false,
             )
-            engineMutex.withLock { pipeline.execute(audio, onState) }
+            try {
+                engineMutex.withLock { pipeline.execute(audio, onState) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (t: Throwable) {
+                // The screens show a plain message: the technical cause stays here.
+                Log.e("TranscriptionSessions", "Transcription failed", t)
+                throw t
+            }
         })
 
         fun releaseEngineIfUnused() {
