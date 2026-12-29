@@ -1,6 +1,7 @@
 package it.tldl.app.ui
 
 import android.app.Application
+import android.net.ConnectivityManager
 import android.util.Log
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.AndroidViewModel
@@ -11,10 +12,11 @@ import it.tldl.app.core.stt.ModelDownloadWorker
 import it.tldl.app.core.stt.ModelInfo
 import it.tldl.app.core.stt.ModelManager
 import it.tldl.app.core.stt.RamCalculator
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import kotlin.math.abs
+import kotlinx.coroutines.withContext
 
 @Immutable
 data class ModelItemState(
@@ -22,10 +24,43 @@ data class ModelItemState(
     val isDownloaded: Boolean,
     val isSelected: Boolean = false,
     val isDownloading: Boolean = false,
+    /** Asked for, but not running: no connection, or waiting to try again. */
+    val isWaiting: Boolean = false,
     val downloadProgress: Int = 0,
     val isSafe: Boolean = true,
-    val error: String? = null
+    val error: ModelError? = null
 )
+
+enum class ModelError { DOWNLOAD, NO_SPACE }
+
+/** A download that is under way or failed. */
+data class ModelDownload(
+    val isActive: Boolean,
+    val isWaiting: Boolean = false,
+    val progress: Int = 0,
+    val error: ModelError? = null,
+)
+
+/** What a download in [state] looks like to the user. */
+fun modelDownload(state: WorkInfo.State, progress: Int, error: String?): ModelDownload = when (state) {
+    WorkInfo.State.RUNNING -> ModelDownload(isActive = true, progress = progress)
+    WorkInfo.State.ENQUEUED, WorkInfo.State.BLOCKED -> ModelDownload(isActive = true, isWaiting = true)
+    WorkInfo.State.FAILED -> ModelDownload(
+        isActive = false,
+        error = if (error == ModelDownloadWorker.ERROR_NO_SPACE) ModelError.NO_SPACE else ModelError.DOWNLOAD
+    )
+    WorkInfo.State.SUCCEEDED, WorkInfo.State.CANCELLED -> ModelDownload(isActive = false)
+}
+
+/** This model with its [download], if any; one already on the phone has nothing to show. */
+fun ModelItemState.withDownload(download: ModelDownload?): ModelItemState =
+    if (isDownloaded || download == null) copy(isDownloading = false, isWaiting = false, downloadProgress = 0, error = null)
+    else copy(
+        isDownloading = download.isActive,
+        isWaiting = download.isWaiting,
+        downloadProgress = download.progress,
+        error = download.error
+    )
 
 class SettingsViewModel(application: Application) : AndroidViewModel(application) {
     private val modelManager = ModelManager(application)
@@ -64,11 +99,15 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
     private val prefs = application.getSharedPreferences("tldl_prefs", android.content.Context.MODE_PRIVATE)
 
+    /** The download of each model that has one, as WorkManager knows it, also from before this screen. */
+    private var downloads = emptyMap<String, ModelDownload>()
+
     init {
         _availableRam.value = RamCalculator.getAvailableRamMb(application)
         _isTextCleanerEnabled.value = modelManager.isTextCleanerEnabled()
         _isHistoryOptInEnabled.value = prefs.getBoolean("enable_history_opt_in", false)
         refreshModels()
+        modelManager.getAvailableModels().forEach { followDownload(it) }
         loadHistory()
     }
 
@@ -203,7 +242,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                     isDownloaded = downloaded,
                     isSelected = isSelected,
                     isSafe = RamCalculator.isSafeForDevice(info, currentRam)
-                )
+                ).withDownload(downloads[info.id])
             }
 
             _transcriptionModels.value = allStates.filter { it.info.category == ModelCategory.TRANSCRIPTION }
@@ -232,85 +271,47 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    private val downloadJobs = mutableMapOf<String, kotlinx.coroutines.Job>()
-
-    fun downloadModel(model: ModelInfo) {
-        if (modelManager.isModelDownloaded(model.id)) return
-        
-        Log.d("SettingsViewModel", "Enqueuing download for model: ${model.id}")
-
-        val constraints = Constraints.Builder()
-            .setRequiredNetworkType(NetworkType.CONNECTED)
-            .build()
-
-        val requests = model.requiredFiles.map { fileName ->
-            OneTimeWorkRequestBuilder<ModelDownloadWorker>()
-                .setConstraints(constraints)
-                .setInputData(workDataOf(
-                    "url" to model.downloadUrl + fileName,
-                    "id" to model.id,
-                    "fileName" to fileName
-                ))
-                .addTag("download_${model.id}")
-                .build()
-        }
-
-        if (requests.isEmpty()) return
-
-        var continuation = workManager.beginUniqueWork(
-            "download_${model.id}",
-            ExistingWorkPolicy.REPLACE,
-            requests[0]
-        )
-        
-        for (i in 1 until requests.size) {
-            continuation = continuation.then(requests[i])
-        }
-        
-        continuation.enqueue()
-        
-        downloadJobs[model.id]?.cancel()
-        downloadJobs[model.id] = viewModelScope.launch {
-            workManager.getWorkInfosByTagFlow("download_${model.id}").collect { workInfos ->
-                if (workInfos.isNotEmpty()) {
-                    val finishedCount = workInfos.count { it.state == WorkInfo.State.SUCCEEDED }
-                    val currentRunning = workInfos.firstOrNull { it.state == WorkInfo.State.RUNNING }
-                    val currentProgress = currentRunning?.progress?.getInt("progress", 0) ?: 0
-                    
-                    val totalProgress = ((finishedCount * 100 + currentProgress) / requests.size)
-                    val isRunning = workInfos.any { it.state == WorkInfo.State.RUNNING || it.state == WorkInfo.State.ENQUEUED }
-                    val hasFailed = workInfos.any { it.state == WorkInfo.State.FAILED }
-
-                    val errorMsg = if (hasFailed) "Errore durante il download. Riprova." else null
-                    
-                    val currentItem = _transcriptionModels.value.find { it.info.id == model.id }
-                        ?: _cleaningModels.value.find { it.info.id == model.id }
-
-                    val shouldUpdate = currentItem == null || 
-                        currentItem.isDownloading != isRunning || 
-                        abs(currentItem.downloadProgress - totalProgress) >= 2 || 
-                        (hasFailed && currentItem.error == null)
-
-                    if (shouldUpdate) {
-                        updateModelState(model.id, isDownloading = isRunning, progress = totalProgress, error = errorMsg)
-                    }
-                    
-                    if (workInfos.all { it.state == WorkInfo.State.SUCCEEDED }) {
-                        refreshModels()
-                    }
+    private fun followDownload(model: ModelInfo) {
+        viewModelScope.launch {
+            workManager.getWorkInfosForUniqueWorkFlow(ModelDownloadWorker.uniqueWorkName(model.id)).collect { infos ->
+                val info = infos.firstOrNull { !it.state.isFinished } ?: infos.firstOrNull { it.state == WorkInfo.State.FAILED }
+                if (info == null) {
+                    // None, finished or cancelled: what counts is what is on the phone.
+                    downloads = downloads - model.id
+                    refreshModels()
+                } else {
+                    downloads = downloads + (model.id to modelDownload(
+                        info.state,
+                        info.progress.getInt(ModelDownloadWorker.KEY_PROGRESS, 0),
+                        info.outputData.getString(ModelDownloadWorker.KEY_ERROR)
+                    ))
+                    _transcriptionModels.value = _transcriptionModels.value.map { it.withDownload(downloads[it.info.id]) }
+                    _cleaningModels.value = _cleaningModels.value.map { it.withDownload(downloads[it.info.id]) }
                 }
             }
         }
     }
 
-    private fun updateModelState(modelId: String, isDownloading: Boolean, progress: Int, error: String?) {
-        _transcriptionModels.value = _transcriptionModels.value.map { 
-            if (it.info.id == modelId) it.copy(isDownloading = isDownloading, downloadProgress = progress, error = error)
-            else it
-        }
-        _cleaningModels.value = _cleaningModels.value.map { 
-            if (it.info.id == modelId) it.copy(isDownloading = isDownloading, downloadProgress = progress, error = error)
-            else it
+    /** Whether a download now would use mobile data, or there is no connection to tell. */
+    fun isOnMeteredNetwork(): Boolean =
+        getApplication<Application>().getSystemService(ConnectivityManager::class.java)?.isActiveNetworkMetered ?: true
+
+    fun downloadModel(model: ModelInfo) {
+        if (modelManager.isModelDownloaded(model.id)) return
+        // KEEP: asking again never restarts a download under way.
+        workManager.enqueueUniqueWork(
+            ModelDownloadWorker.uniqueWorkName(model.id),
+            ExistingWorkPolicy.KEEP,
+            ModelDownloadWorker.request(model.id)
+        )
+    }
+
+    /** Stops the download and frees the space it took. */
+    fun cancelDownload(modelId: String) {
+        viewModelScope.launch {
+            workManager.cancelUniqueWork(ModelDownloadWorker.uniqueWorkName(modelId)).await()
+            withContext(Dispatchers.IO) { modelManager.deleteModel(modelId) }
+            refreshModels()
         }
     }
 }
