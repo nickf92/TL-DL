@@ -13,7 +13,9 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -26,6 +28,7 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -110,7 +113,10 @@ class MainActivity : ComponentActivity() {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MainScreen(viewModel: SettingsViewModel = viewModel(), openSettings: Boolean = false) {
-    var isSettingsOpen by remember { mutableStateOf(openSettings) }
+    var isSettingsOpen by rememberSaveable { mutableStateOf(openSettings) }
+    // Kept here, above both screens: a visit to the settings must not lose the place in the history.
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    val historyListState = rememberLazyListState()
     val historyItems by viewModel.historyItems.collectAsState()
     var isMenuOpen by remember { mutableStateOf(false) }
     var showClearHistoryDialog by remember { mutableStateOf(false) }
@@ -171,6 +177,9 @@ fun MainScreen(viewModel: SettingsViewModel = viewModel(), openSettings: Boolean
                 HistoryScreen(
                     viewModel = viewModel,
                     snackbarHostState = snackbarHostState,
+                    searchQuery = searchQuery,
+                    onSearchQueryChange = { searchQuery = it },
+                    listState = historyListState,
                     showClearHistoryDialog = showClearHistoryDialog,
                     onClearHistoryDialogClosed = { showClearHistoryDialog = false },
                     onNavigateToSettings = { isSettingsOpen = true }
@@ -437,6 +446,9 @@ fun SettingsScreen(
 fun HistoryScreen(
     viewModel: SettingsViewModel,
     snackbarHostState: SnackbarHostState,
+    searchQuery: String,
+    onSearchQueryChange: (String) -> Unit,
+    listState: LazyListState,
     /** Asked from the top bar's menu: confirm before deleting every transcription. */
     showClearHistoryDialog: Boolean,
     onClearHistoryDialogClosed: () -> Unit,
@@ -447,8 +459,7 @@ fun HistoryScreen(
     val hasActiveSTTModel by viewModel.hasActiveSTTModel.collectAsState()
     val historyAvailability by viewModel.historyAvailability.collectAsState()
     var showResetHistoryDialog by remember { mutableStateOf(false) }
-    var searchQuery by remember { mutableStateOf("") }
-    var selectedDetailItem by remember { mutableStateOf<TranscriptionEntity?>(null) }
+    var selectedDetailId by rememberSaveable { mutableStateOf<Long?>(null) }
     // Deleted from the list but still undoable from the snackbar.
     var pendingDeletes by remember { mutableStateOf(emptySet<Long>()) }
     val coroutineScope = rememberCoroutineScope()
@@ -556,9 +567,9 @@ fun HistoryScreen(
     }
 
     // An opened transcription: the same sheet as a shared voice message, without the audio.
-    selectedDetailItem?.let { item ->
+    historyItems.firstOrNull { it.id == selectedDetailId }?.let { item ->
         ModalBottomSheet(
-            onDismissRequest = { selectedDetailItem = null },
+            onDismissRequest = { selectedDetailId = null },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             containerColor = MaterialTheme.colorScheme.surface
         ) {
@@ -577,13 +588,13 @@ fun HistoryScreen(
                     }
                     context.startActivity(android.content.Intent.createChooser(sendIntent, shareTitle))
                 },
-                onClose = { selectedDetailItem = null },
+                onClose = { selectedDetailId = null },
                 onCancelClick = {},
                 onChooseModel = {},
                 onPlayAudioClick = {},
                 onSeekAudio = {},
                 onDelete = {
-                    selectedDetailItem = null
+                    selectedDetailId = null
                     deleteWithUndo(item)
                 }
             )
@@ -619,13 +630,13 @@ fun HistoryScreen(
         // Searching needs something to search in.
         if (historyItems.isNotEmpty()) OutlinedTextField(
             value = searchQuery,
-            onValueChange = { searchQuery = it },
+            onValueChange = onSearchQueryChange,
             modifier = Modifier.fillMaxWidth(),
             placeholder = { Text(stringResource(R.string.search_placeholder)) },
             leadingIcon = { Icon(Icons.Default.Search, contentDescription = stringResource(R.string.search_icon)) },
             trailingIcon = if (searchQuery.isNotEmpty()) {
                 {
-                    IconButton(onClick = { searchQuery = "" }) {
+                    IconButton(onClick = { onSearchQueryChange("") }) {
                         Icon(Icons.Default.Clear, contentDescription = stringResource(R.string.search_clear))
                     }
                 }
@@ -658,6 +669,7 @@ fun HistoryScreen(
             }
         } else {
             LazyColumn(
+                state = listState,
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.weight(1f)
             ) {
@@ -668,7 +680,7 @@ fun HistoryScreen(
                     HistoryItemCard(
                         item = item,
                         nowMs = nowMs,
-                        onItemClick = { selectedDetailItem = it },
+                        onItemClick = { selectedDetailId = it.id },
                         onCopyClick = { text ->
                             if (copyText(context, clipLabel, text)) {
                                 coroutineScope.launch { snackbarHostState.showSnackbar(copiedText) }
