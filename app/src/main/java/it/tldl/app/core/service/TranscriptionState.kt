@@ -20,6 +20,8 @@ sealed class TranscriptionState {
 enum class ErrorReason {
     /** No transcription model is chosen, or its files are missing. */
     NO_MODEL,
+    /** The audio is missing or in a format the phone cannot read: trying again would not help. */
+    UNREADABLE_AUDIO,
     OTHER,
 }
 

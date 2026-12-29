@@ -55,8 +55,12 @@ class SheetUiStateTest {
     @Test
     fun `other errors show their message, not as a transcription`() {
         assertEquals(
-            SheetUiState.Failed("Impossibile leggere il file audio"),
-            sheetUiState(TranscriptionState.Error("Impossibile leggere il file audio"))
+            SheetUiState.Failed("Impossibile leggere il vocale", canRetry = false),
+            sheetUiState(TranscriptionState.Error("Impossibile leggere il vocale", ErrorReason.UNREADABLE_AUDIO))
+        )
+        assertEquals(
+            SheetUiState.Failed("Qualcosa non ha funzionato", canRetry = true),
+            sheetUiState(TranscriptionState.Error("Qualcosa non ha funzionato"))
         )
     }
 

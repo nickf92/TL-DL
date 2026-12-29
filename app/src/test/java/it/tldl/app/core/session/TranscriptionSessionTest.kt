@@ -2,6 +2,10 @@ package it.tldl.app.core.session
 
 import it.tldl.app.core.service.ErrorReason
 import it.tldl.app.core.service.MissingModelException
+import it.tldl.app.core.audio.UnsupportedAudioException
+import it.tldl.app.core.service.TEXT_AUDIO_UNREADABLE
+import it.tldl.app.core.service.TEXT_AUDIO_UNSUPPORTED
+import it.tldl.app.core.service.TEXT_FAILED
 import it.tldl.app.core.service.TranscriptionState
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -185,21 +189,21 @@ class TranscriptionSessionTest {
         val next = session.submit { audio("b") }
         advanceUntilIdle()
 
-        assertEquals(TranscriptionState.Error("Impossibile leggere il file audio"), session.observe(broken)!!.value)
+        assertEquals(TranscriptionState.Error(TEXT_AUDIO_UNREADABLE, ErrorReason.UNREADABLE_AUDIO), session.observe(broken)!!.value)
         assertNull(session.audioOf(broken))
         assertTrue(session.observe(next)!!.value is TranscriptionState.Success)
     }
 
     @Test
-    fun `a failing transcription ends in an error with its message`() = runTest {
+    fun `a failing transcription ends in an error without technical details`() = runTest {
         val session = TranscriptionSession(sessionScope(), transcriber = { _, _ ->
-            throw IllegalStateException("Nessun modello scaricato")
+            throw IllegalStateException("onnxruntime: bad alloc")
         })
 
         val id = session.submit { audio("a") }
         advanceUntilIdle()
 
-        assertEquals(TranscriptionState.Error("Nessun modello scaricato"), session.observe(id)!!.value)
+        assertEquals(TranscriptionState.Error(TEXT_FAILED), session.observe(id)!!.value)
         assertFalse(session.busy.value)
     }
 
@@ -293,5 +297,53 @@ class TranscriptionSessionTest {
         assertTrue(session.wasSeen(shown))
         assertFalse(session.wasSeen(other))
         assertFalse(session.wasSeen(42))
+    }
+
+    @Test
+    fun `an unsupported audio says so and is not worth a retry`() = runTest {
+        val session = TranscriptionSession(sessionScope(), transcriber = { _, _ ->
+            throw UnsupportedAudioException("Formato audio non supportato", IOException("contenitore"))
+        })
+
+        val id = session.submit { audio("a") }
+        advanceUntilIdle()
+
+        assertEquals(
+            TranscriptionState.Error(TEXT_AUDIO_UNSUPPORTED, ErrorReason.UNREADABLE_AUDIO),
+            session.observe(id)!!.value
+        )
+    }
+
+    @Test
+    fun `a retry transcribes the same audio under the same id`() = runTest {
+        var attempts = 0
+        val session = TranscriptionSession(sessionScope(), transcriber = { _, onState ->
+            if (++attempts == 1) throw IllegalStateException("memoria finita")
+            onState(TranscriptionState.Success("seconda volta"))
+        })
+        val id = session.submit { audio("a") }
+        advanceUntilIdle()
+        session.markSeen(id)
+
+        assertTrue(session.retry(id))
+        assertEquals(TranscriptionState.Queued, session.observe(id)!!.value)
+        assertTrue(session.busy.value)
+        assertFalse(session.wasSeen(id))
+        advanceUntilIdle()
+
+        assertEquals(TranscriptionState.Success("seconda volta"), session.observe(id)!!.value)
+        assertFalse(session.busy.value)
+    }
+
+    @Test
+    fun `only a failed request whose audio is still there can be tried again`() = runTest {
+        val done = session(FakeTranscriber())
+        val finished = done.submit { audio("a") }
+        val unreadable = done.submit { throw IOException("permesso revocato") }
+        advanceUntilIdle()
+
+        assertFalse(done.retry(finished))
+        assertFalse(done.retry(unreadable))
+        assertFalse(done.retry(42))
     }
 }

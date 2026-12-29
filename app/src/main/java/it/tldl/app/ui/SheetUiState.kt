@@ -22,7 +22,8 @@ sealed interface SheetUiState {
     /** The transcription cannot start until a model is chosen or downloaded. */
     data object NoModel : SheetUiState
 
-    data class Failed(val message: String) : SheetUiState
+    /** [canRetry]: the same audio may work at another attempt. */
+    data class Failed(val message: String, val canRetry: Boolean = false) : SheetUiState
 
     data object Cancelled : SheetUiState
 
@@ -44,6 +45,7 @@ fun sheetUiState(state: TranscriptionState): SheetUiState = when (state) {
     is TranscriptionState.Success ->
         if (state.text.isBlank()) SheetUiState.NoSpeech else SheetUiState.Done(state.text.trim())
     is TranscriptionState.Error ->
-        if (state.reason == ErrorReason.NO_MODEL) SheetUiState.NoModel else SheetUiState.Failed(state.message)
+        if (state.reason == ErrorReason.NO_MODEL) SheetUiState.NoModel
+        else SheetUiState.Failed(state.message, canRetry = state.reason == ErrorReason.OTHER)
     TranscriptionState.Cancelled -> SheetUiState.Cancelled
 }
