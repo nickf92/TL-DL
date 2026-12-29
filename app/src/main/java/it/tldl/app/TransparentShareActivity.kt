@@ -6,6 +6,7 @@ import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -43,6 +44,13 @@ class TransparentShareActivity : ComponentActivity() {
     /** The transcription this sheet shows: the only one whose state and audio it reads. */
     private var requestId: Long? = null
     private var activeMediaPlayer: android.media.MediaPlayer? = null
+    private var canAskNotifications by mutableStateOf(false)
+
+    private val notificationsLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { isGranted ->
+        if (!isGranted) Toast.makeText(this, R.string.notifications_denied, Toast.LENGTH_LONG).show()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -63,6 +71,7 @@ class TransparentShareActivity : ComponentActivity() {
             }
         } else null
 
+        canAskNotifications = NotificationPermission.shouldAsk(this)
         session = TranscriptionSessions.get(this)
         // After a rotation, or reopened from the notification: the same transcription.
         requestId = savedInstanceState?.takeIf { it.containsKey(KEY_REQUEST_ID) }?.getLong(KEY_REQUEST_ID)
@@ -188,6 +197,11 @@ class TransparentShareActivity : ComponentActivity() {
                     onRetryClick = {
                         if (requestId?.let { session.retry(it) } == true) startTranscriptionService()
                     },
+                    onEnableNotifications = if (canAskNotifications) ({
+                        NotificationPermission.markAsked(this)
+                        canAskNotifications = false
+                        notificationsLauncher.launch(NotificationPermission.NAME)
+                    }) else null,
                     onCancelClick = {
                         requestId?.let { session.cancel(it) }
                         finish()

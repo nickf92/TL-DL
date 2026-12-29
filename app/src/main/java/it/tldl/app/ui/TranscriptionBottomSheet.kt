@@ -67,7 +67,9 @@ fun TranscriptionBottomSheet(
     onSeekAudio: (Long) -> Unit = {},
     onOpenApp: () -> Unit = {},
     /** Transcribes the same audio again after an error. */
-    onRetryClick: () -> Unit = {}
+    onRetryClick: () -> Unit = {},
+    /** Offered while a transcription runs, when its end would go unnoticed; null hides it. */
+    onEnableNotifications: (() -> Unit)? = null
 ) {
     var isAppOpened by remember { mutableStateOf(false) }
     val openAppLabel = stringResource(R.string.action_open_app)
@@ -125,6 +127,7 @@ fun TranscriptionBottomSheet(
             onPlayAudioClick = onPlayAudioClick,
             onSeekAudio = onSeekAudio,
             onRetryClick = onRetryClick,
+            onEnableNotifications = onEnableNotifications,
             onOpenApp = {
                 if (!isAppOpened) {
                     isAppOpened = true
@@ -156,6 +159,7 @@ fun TranscriptionSheetContent(
     /** Opens the app from the header; null hides it, e.g. when the sheet is already in the app. */
     onOpenApp: (() -> Unit)? = null,
     onRetryClick: () -> Unit = {},
+    onEnableNotifications: (() -> Unit)? = null,
 ) {
     val haptics = LocalHapticFeedback.current
     val snackbarHostState = remember { SnackbarHostState() }
@@ -309,6 +313,18 @@ fun TranscriptionSheetContent(
                         onSeekAudio = onSeekAudio,
                         onClose = onClose
                     )
+                }
+            }
+
+            if (onEnableNotifications != null && !uiState.isFinal) {
+                Row(modifier = Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        stringResource(R.string.sheet_enable_notifications),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(onClick = onEnableNotifications) { Text(stringResource(R.string.action_enable_notifications)) }
                 }
             }
 
