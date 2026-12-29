@@ -32,6 +32,9 @@
     <string name="sheet_transcribing">Trascrivo…</string>
     <string name="sheet_enable_notifications">Se chiudi, la trascrizione continua. Con le notifiche sai quando è pronta.</string>
     <string name="action_enable_notifications">Attiva</string>
+    <string name="batch_previous">Vocale precedente</string>
+    <string name="batch_next">Vocale successivo</string>
+    <string name="batch_cancel_all">Annulla tutti</string>
     <string name="sheet_percent">%1$d%%</string>
     <string name="sheet_no_speech_title">Nessun parlato riconosciuto</string>
     <string name="sheet_no_speech_body">Il vocale sembra vuoto o troppo disturbato.</string>

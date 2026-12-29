@@ -12,6 +12,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
@@ -69,7 +71,9 @@ fun TranscriptionBottomSheet(
     /** Transcribes the same audio again after an error. */
     onRetryClick: () -> Unit = {},
     /** Offered while a transcription runs, when its end would go unnoticed; null hides it. */
-    onEnableNotifications: (() -> Unit)? = null
+    onEnableNotifications: (() -> Unit)? = null,
+    /** Set when several voice messages were shared at once. */
+    batch: SheetBatch? = null
 ) {
     var isAppOpened by remember { mutableStateOf(false) }
     val openAppLabel = stringResource(R.string.action_open_app)
@@ -128,6 +132,7 @@ fun TranscriptionBottomSheet(
             onSeekAudio = onSeekAudio,
             onRetryClick = onRetryClick,
             onEnableNotifications = onEnableNotifications,
+            batch = batch,
             onOpenApp = {
                 if (!isAppOpened) {
                     isAppOpened = true
@@ -160,6 +165,7 @@ fun TranscriptionSheetContent(
     onOpenApp: (() -> Unit)? = null,
     onRetryClick: () -> Unit = {},
     onEnableNotifications: (() -> Unit)? = null,
+    batch: SheetBatch? = null,
 ) {
     val haptics = LocalHapticFeedback.current
     val snackbarHostState = remember { SnackbarHostState() }
@@ -200,6 +206,8 @@ fun TranscriptionSheetContent(
                 }
             }
 
+            if (batch != null) BatchRow(batch)
+
             Spacer(modifier = Modifier.height(16.dp))
 
             AnimatedContent(
@@ -218,22 +226,26 @@ fun TranscriptionSheetContent(
                         label = stringResource(R.string.sheet_waiting),
                         percent = null,
                         partialText = "",
-                        onCancelClick = onCancelClick
+                        onCancelClick = onCancelClick,
+                        onCancelAllClick = batch?.onCancelAllClick
                     )
                     SheetUiState.Preparing -> ProgressScreen(
                         label = stringResource(R.string.sheet_preparing),
                         percent = null,
                         partialText = "",
-                        onCancelClick = onCancelClick
+                        onCancelClick = onCancelClick,
+                        onCancelAllClick = batch?.onCancelAllClick
                     )
                     is SheetUiState.Transcribing -> ProgressScreen(
                         label = stringResource(R.string.sheet_transcribing),
                         percent = state.percent,
                         partialText = state.partialText,
-                        onCancelClick = onCancelClick
+                        onCancelClick = onCancelClick,
+                        onCancelAllClick = batch?.onCancelAllClick
                     )
                     is SheetUiState.Done -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        TextCard(state.text, MaterialTheme.colorScheme.onSurface, rememberScrollState())
+                        // Another text starts from its top.
+                        key(state.text) { TextCard(state.text, MaterialTheme.colorScheme.onSurface, rememberScrollState()) }
 
                         PlayerRow(playback, onPlayAudioClick, onSeekAudio)
 
@@ -346,6 +358,29 @@ fun TranscriptionSheetContent(
     }
 }
 
+/** Several voice messages shared at once: which one is shown, the arrows to the others, how far they all are. */
+@Composable
+private fun BatchRow(batch: SheetBatch) {
+    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(text = batch.label, style = MaterialTheme.typography.titleSmall)
+            if (batch.summary != null) {
+                Text(
+                    text = batch.summary,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+        IconButton(onClick = { batch.onPreviousClick?.invoke() }, enabled = batch.onPreviousClick != null) {
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = stringResource(R.string.batch_previous))
+        }
+        IconButton(onClick = { batch.onNextClick?.invoke() }, enabled = batch.onNextClick != null) {
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = stringResource(R.string.batch_next))
+        }
+    }
+}
+
 /** A transcription under way: [percent] null while nothing can be measured yet. */
 @Composable
 private fun ProgressScreen(
@@ -353,6 +388,7 @@ private fun ProgressScreen(
     percent: Int?,
     partialText: String,
     onCancelClick: () -> Unit,
+    onCancelAllClick: (() -> Unit)?,
 ) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -388,8 +424,15 @@ private fun ProgressScreen(
         }
 
         Spacer(modifier = Modifier.height(16.dp))
-        TextButton(onClick = onCancelClick) {
-            Text(stringResource(R.string.action_cancel))
+        Row {
+            TextButton(onClick = onCancelClick) {
+                Text(stringResource(R.string.action_cancel))
+            }
+            if (onCancelAllClick != null) {
+                TextButton(onClick = onCancelAllClick) {
+                    Text(stringResource(R.string.batch_cancel_all))
+                }
+            }
         }
     }
 }
