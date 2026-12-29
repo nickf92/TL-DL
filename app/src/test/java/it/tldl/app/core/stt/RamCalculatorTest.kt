@@ -33,4 +33,15 @@ class RamCalculatorTest {
 
         assertEquals("sensevoice-small", selected?.id)
     }
+
+    @Test
+    fun `whether a model suits the phone depends on its total memory`() {
+        val base = ModelInfo("base", "Base", ramRequiredMb = 600)
+        val large = ModelInfo("large", "Large", ramRequiredMb = 1500)
+
+        // A 3 GB phone reports a little less than 3 GB.
+        assertTrue(RamCalculator.suitsDevice(base, 2800))
+        assertFalse(RamCalculator.suitsDevice(large, 2800))
+        assertTrue(RamCalculator.suitsDevice(large, 5600))
+    }
 }

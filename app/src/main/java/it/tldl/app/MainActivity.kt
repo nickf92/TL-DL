@@ -189,7 +189,7 @@ fun SettingsScreen(
     val transcriptionModels by viewModel.transcriptionModels.collectAsState()
     val cleaningModels by viewModel.cleaningModels.collectAsState()
     val selectedCleanerId by viewModel.selectedTextCleanerId.collectAsState()
-    val availableRam by viewModel.availableRam.collectAsState()
+    val freeStorageMb by viewModel.freeStorageMb.collectAsState()
     val isCleanerEnabled by viewModel.isTextCleanerEnabled.collectAsState()
     val isHistoryOptIn by viewModel.isHistoryOptInEnabled.collectAsState()
     val transcriptionLanguage by viewModel.transcriptionLanguage.collectAsState()
@@ -370,9 +370,9 @@ fun SettingsScreen(
             }
 
             item(key = "section_models") { SettingsSection(stringResource(R.string.settings_section_models)) }
-            item(key = "free_memory") {
+            item(key = "free_storage") {
                 Text(
-                    text = stringResource(R.string.settings_free_memory, formatMemory(availableRam)),
+                    text = stringResource(R.string.settings_free_storage, formatMemory(freeStorageMb)),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)

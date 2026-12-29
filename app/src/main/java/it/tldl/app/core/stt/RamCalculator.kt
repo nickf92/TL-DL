@@ -22,6 +22,14 @@ object RamCalculator {
         return model.ramRequiredMb <= availableRamMb * 0.8
     }
 
+    /**
+     * Whether [model] runs well on a phone with [totalRamMb] of memory. The total and not what is
+     * free now: the answer is about the phone, and must not change with the apps open.
+     */
+    fun suitsDevice(model: ModelInfo, totalRamMb: Long): Boolean {
+        return model.ramRequiredMb <= totalRamMb * 0.4
+    }
+
     fun selectSmartDefaultModel(models: List<ModelInfo>, availableRamMb: Long): ModelInfo? {
         val safeModels = models.filter { isSafeForDevice(it, availableRamMb) }
         val idealCap = safeModels.find { it.isIdealCap }

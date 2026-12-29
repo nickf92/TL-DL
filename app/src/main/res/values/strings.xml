@@ -89,7 +89,7 @@
     <string name="settings_history">Salva la cronologia</string>
     <string name="settings_history_description">Le trascrizioni restano solo su questo telefono, cifrate.</string>
     <string name="settings_section_models">Modelli vocali</string>
-    <string name="settings_free_memory">Memoria libera sul telefono: %1$s</string>
+    <string name="settings_free_storage">Spazio libero sul telefono: %1$s</string>
     <string name="settings_section_cleaner">Pulizia del testo</string>
     <string name="settings_rules_cleaner">Regole integrate</string>
     <string name="settings_rules_cleaner_description">Leggere e immediate</string>
