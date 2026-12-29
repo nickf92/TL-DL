@@ -30,6 +30,8 @@
     <string name="sheet_waiting">In attesa…</string>
     <string name="sheet_preparing">Preparo l\'audio…</string>
     <string name="sheet_transcribing">Trascrivo…</string>
+    <string name="sheet_enable_notifications">Se chiudi, la trascrizione continua. Con le notifiche sai quando è pronta.</string>
+    <string name="action_enable_notifications">Attiva</string>
     <string name="sheet_percent">%1$d%%</string>
     <string name="sheet_no_speech_title">Nessun parlato riconosciuto</string>
     <string name="sheet_no_speech_body">Il vocale sembra vuoto o troppo disturbato.</string>
@@ -112,7 +114,7 @@
     <string name="history_saved_deleted">Trascrizioni salvate eliminate</string>
 
     <!-- Avvio e problemi -->
-    <string name="notifications_denied">Senza il permesso per le notifiche non vedrai l\'avanzamento delle trascrizioni</string>
+    <string name="notifications_denied">Senza notifiche non saprai quando una trascrizione o un modello è pronto</string>
     <string name="crash_title">L\'app si è chiusa per un errore</string>
     <string name="crash_copied">Errore copiato</string>
 

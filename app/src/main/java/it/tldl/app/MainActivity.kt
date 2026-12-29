@@ -1,15 +1,13 @@
 package it.tldl.app
 
 import androidx.compose.ui.res.stringResource
-import android.Manifest
-import android.content.pm.PackageManager
-import android.os.Build
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -35,7 +33,6 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import it.tldl.app.core.database.TranscriptionEntity
 import it.tldl.app.core.stt.ModelInfo
@@ -71,14 +68,6 @@ class MainActivity : ComponentActivity() {
         const val EXTRA_OPEN_SETTINGS = "open_settings"
     }
 
-    private val requestPermissionLauncher = registerForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { isGranted -> 
-        if (!isGranted) {
-            Toast.makeText(this, R.string.notifications_denied, Toast.LENGTH_LONG).show()
-        }
-    }
-
     /** The previous run crashed: show the report, ready to copy and send. */
     private fun showCrashReport(report: String) {
         android.app.AlertDialog.Builder(this)
@@ -104,13 +93,6 @@ class MainActivity : ComponentActivity() {
         }
 
         CrashLog.take(this)?.let { showCrashReport(it) }
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
-                != PackageManager.PERMISSION_GRANTED) {
-                requestPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-            }
-        }
 
         setContent {
             it.tldl.app.ui.theme.TLDLTheme {
@@ -242,11 +224,20 @@ fun SettingsScreen(
     }
 
     var modelToDownload by remember { mutableStateOf<ModelInfo?>(null) }
-    val onDownload = remember(viewModel) {
-        { info: ModelInfo ->
-            // Hundreds of MB: without Wi-Fi the user decides.
-            if (viewModel.isOnMeteredNetwork()) modelToDownload = info else viewModel.downloadModel(info)
+    val notificationsLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { isGranted ->
+        if (!isGranted) Toast.makeText(context, R.string.notifications_denied, Toast.LENGTH_LONG).show()
+    }
+    fun startDownload(info: ModelInfo) {
+        viewModel.downloadModel(info)
+        // It takes minutes: a notification says when the model is ready.
+        if (NotificationPermission.shouldAsk(context)) {
+            NotificationPermission.markAsked(context)
+            notificationsLauncher.launch(NotificationPermission.NAME)
         }
+    }
+    val onDownload = { info: ModelInfo ->
+        // Hundreds of MB: without Wi-Fi the user decides.
+        if (viewModel.isOnMeteredNetwork()) modelToDownload = info else startDownload(info)
     }
     val onCancelDownload = remember(viewModel) { { id: String -> viewModel.cancelDownload(id) } }
     val onSelectSTT = remember(viewModel) { { id: String -> viewModel.selectModel(id) } }
@@ -260,8 +251,8 @@ fun SettingsScreen(
             text = { Text(stringResource(R.string.model_metered_dialog_body, model.name, formatMemory(model.sizeMb))) },
             confirmButton = {
                 Button(onClick = {
-                    viewModel.downloadModel(model)
                     modelToDownload = null
+                    startDownload(model)
                 }) { Text(stringResource(R.string.action_download)) }
             },
             dismissButton = {
