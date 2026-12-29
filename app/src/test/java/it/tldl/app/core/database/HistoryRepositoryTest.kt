@@ -216,4 +216,42 @@ class HistoryRepositoryTest {
 
         assertTrue(repo.getRecentTranscriptions().isEmpty())
     }
+
+    @Test
+    fun `turning history on saves the transcriptions kept in memory once, in their order`() = runTest {
+        val inserted = mutableListOf<TranscriptionEntity>()
+        val dao = io.mockk.mockk<TranscriptionDao>(relaxed = true)
+        io.mockk.coEvery { dao.insert(capture(inserted)) } returns 1L
+        val repo = HistoryRepository(daoProvider = { DaoState.Open(dao) }, isOptInEnabled = false)
+        repo.saveTranscription("prima.m4a", "Prima")
+        repo.saveTranscription("seconda.m4a", "Seconda")
+
+        repo.saveSessionTranscriptions()
+        assertTrue(inserted.isEmpty()) // still off: nothing is saved
+
+        repo.isOptInEnabled = true
+        repo.saveSessionTranscriptions()
+        repo.saveSessionTranscriptions()
+
+        assertEquals(listOf("prima.m4a", "seconda.m4a"), inserted.map { it.fileName })
+        // Negative ids are only for the memory: the database gives its own.
+        assertTrue(inserted.all { it.id == 0L })
+        repo.isOptInEnabled = false
+        assertTrue(repo.getRecentTranscriptions().isEmpty())
+    }
+
+    @Test
+    fun `a transcription that cannot be saved stays in memory`() = runTest {
+        val dao = io.mockk.mockk<TranscriptionDao>(relaxed = true)
+        io.mockk.coEvery { dao.insert(any()) } throws IllegalStateException("Disco pieno")
+        val repo = HistoryRepository(daoProvider = { DaoState.Open(dao) }, isOptInEnabled = false)
+        repo.saveTranscription("audio.m4a", "Testo")
+
+        repo.isOptInEnabled = true
+        val result = runCatching { repo.saveSessionTranscriptions() }
+
+        assertTrue(result.isFailure)
+        repo.isOptInEnabled = false
+        assertEquals(listOf("audio.m4a"), repo.getRecentTranscriptions().map { it.fileName })
+    }
 }
