@@ -15,6 +15,7 @@
     <string name="action_copy">Copia</string>
     <string name="action_share">Condividi</string>
     <string name="action_delete">Elimina</string>
+    <string name="action_download">Scarica</string>
     <string name="action_use">Usa</string>
     <string name="action_retry">Riprova</string>
     <string name="action_open_app">Apri l\'app</string>
@@ -94,6 +95,12 @@
     <string name="model_in_use">In uso</string>
     <string name="model_downloading">Download %1$d%%</string>
     <string name="model_download">Scarica %1$s</string>
+    <string name="model_download_waiting">In attesa della connessione…</string>
+    <string name="model_download_cancel">Annulla il download di %1$s</string>
+    <string name="model_download_failed">Download non riuscito. Riprova.</string>
+    <string name="model_download_no_space">Spazio insufficiente sul telefono. Liberane un po\' e riprova.</string>
+    <string name="model_metered_dialog_title">Scaricare senza Wi-Fi?</string>
+    <string name="model_metered_dialog_body">%1$s pesa circa %2$s. Senza Wi-Fi il download usa i dati mobili del tuo piano.</string>
     <string name="model_delete">Elimina %1$s</string>
     <string name="model_delete_dialog_title">Eliminare %1$s?</string>
     <string name="model_delete_dialog_body">Il modello viene tolto dal telefono. Per usarlo di nuovo dovrai riscaricarlo.</string>

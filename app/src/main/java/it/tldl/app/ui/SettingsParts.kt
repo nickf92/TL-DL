@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material3.*
@@ -99,7 +100,7 @@ fun SingleChoiceDialog(
 
 /**
  * A model of the catalog: name, what it is good at, its size and whether it fits the phone,
- * with the one action it allows now (download, use, or delete).
+ * with the one action it allows now (download, cancel, use, or delete).
  */
 @Composable
 fun ModelRow(
@@ -107,6 +108,7 @@ fun ModelRow(
     onDownloadClick: (ModelInfo) -> Unit,
     onSelectClick: (String) -> Unit,
     onDeleteClick: (String) -> Unit,
+    onCancelDownload: (String) -> Unit = {},
 ) {
     val model = state.info
     ListItem(
@@ -127,7 +129,16 @@ fun ModelRow(
             Column {
                 Text(modelSummary(model))
                 when {
-                    state.error != null -> Text(state.error, color = MaterialTheme.colorScheme.error)
+                    state.error != null -> Text(
+                        stringResource(
+                            when (state.error) {
+                                ModelError.DOWNLOAD -> R.string.model_download_failed
+                                ModelError.NO_SPACE -> R.string.model_download_no_space
+                            }
+                        ),
+                        color = MaterialTheme.colorScheme.error
+                    )
+                    state.isWaiting -> Text(stringResource(R.string.model_download_waiting))
                     state.isDownloading -> Text(stringResource(R.string.model_downloading, state.downloadProgress))
                     state.isSelected -> Text(stringResource(R.string.model_in_use), color = MaterialTheme.colorScheme.primary)
                     !state.isDownloaded -> Text(
@@ -140,11 +151,16 @@ fun ModelRow(
         trailingContent = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 when {
-                    state.isDownloading -> CircularProgressIndicator(
-                        progress = { (state.downloadProgress / 100f).coerceIn(0f, 1f) },
-                        modifier = Modifier.size(24.dp),
-                        strokeWidth = 3.dp
-                    )
+                    state.isDownloading -> {
+                        if (!state.isWaiting) CircularProgressIndicator(
+                            progress = { (state.downloadProgress / 100f).coerceIn(0f, 1f) },
+                            modifier = Modifier.size(24.dp),
+                            strokeWidth = 3.dp
+                        )
+                        IconButton(onClick = { onCancelDownload(model.id) }) {
+                            Icon(Icons.Default.Close, contentDescription = stringResource(R.string.model_download_cancel, model.name))
+                        }
+                    }
                     state.isDownloaded -> {
                         if (!state.isSelected) TextButton(onClick = { onSelectClick(model.id) }) { Text(stringResource(R.string.action_use)) }
                         IconButton(onClick = { onDeleteClick(model.id) }) {

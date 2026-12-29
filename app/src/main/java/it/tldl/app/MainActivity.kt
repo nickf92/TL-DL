@@ -236,10 +236,34 @@ fun SettingsScreen(
         )
     }
 
-    val onDownload = remember(viewModel) { { info: ModelInfo -> viewModel.downloadModel(info) } }
+    var modelToDownload by remember { mutableStateOf<ModelInfo?>(null) }
+    val onDownload = remember(viewModel) {
+        { info: ModelInfo ->
+            // Hundreds of MB: without Wi-Fi the user decides.
+            if (viewModel.isOnMeteredNetwork()) modelToDownload = info else viewModel.downloadModel(info)
+        }
+    }
+    val onCancelDownload = remember(viewModel) { { id: String -> viewModel.cancelDownload(id) } }
     val onSelectSTT = remember(viewModel) { { id: String -> viewModel.selectModel(id) } }
     val onSelectCleaner = remember(viewModel) { { id: String -> viewModel.selectTextCleaner(id) } }
     val onDelete = remember(viewModel) { { id: String -> viewModel.deleteModel(id) } }
+
+    modelToDownload?.let { model ->
+        AlertDialog(
+            onDismissRequest = { modelToDownload = null },
+            title = { Text(stringResource(R.string.model_metered_dialog_title)) },
+            text = { Text(stringResource(R.string.model_metered_dialog_body, model.name, formatMemory(model.sizeMb))) },
+            confirmButton = {
+                Button(onClick = {
+                    viewModel.downloadModel(model)
+                    modelToDownload = null
+                }) { Text(stringResource(R.string.action_download)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { modelToDownload = null }) { Text(stringResource(R.string.action_cancel)) }
+            }
+        )
+    }
 
     var modelToDelete by remember { mutableStateOf<ModelInfo?>(null) }
 
@@ -367,6 +391,7 @@ fun SettingsScreen(
                     state = modelState,
                     onDownloadClick = onDownload,
                     onSelectClick = onSelectSTT,
+                    onCancelDownload = onCancelDownload,
                     onDeleteClick = { id ->
                         val info = transcriptionModels.find { it.info.id == id }?.info
                         if (info != null) {
@@ -402,6 +427,7 @@ fun SettingsScreen(
                         state = modelState,
                         onDownloadClick = onDownload,
                         onSelectClick = onSelectCleaner,
+                        onCancelDownload = onCancelDownload,
                         onDeleteClick = onDelete
                     )
                 }
