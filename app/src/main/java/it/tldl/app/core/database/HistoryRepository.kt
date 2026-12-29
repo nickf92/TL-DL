@@ -57,12 +57,16 @@ class HistoryRepository(
 
     /**
      * Turns the persistent history off. With [deleteSaved] the transcriptions already saved
-     * are deleted for good, with the database file and its key; otherwise they stay on disk,
-     * encrypted and hidden, and come back when the history is turned on again.
+     * are deleted for good, with the database file and its key, and so are those only in memory;
+     * otherwise they stay on disk, encrypted and hidden, and come back when the history is
+     * turned on again.
      */
     fun disablePersistentHistory(deleteSaved: Boolean) {
         isOptInEnabled = false
-        if (deleteSaved) resetPersistentHistory()
+        if (deleteSaved) {
+            resetPersistentHistory()
+            clearSessionMemory()
+        }
     }
 
     /**
@@ -106,21 +110,24 @@ class HistoryRepository(
     }
 
     suspend fun saveTranscription(fileName: String, text: String, durationSeconds: Int = 0) {
-        val persistentEntity = TranscriptionEntity(
+        val entity = TranscriptionEntity(
             fileName = fileName,
             transcribedText = text,
             durationSeconds = durationSeconds
         )
-        val sessionEntity = persistentEntity.copy(id = nextSessionId.getAndDecrement())
 
-        // Salva sempre in RAM per la sessione corrente
-        synchronized(sessionMemoryStore) {
-            sessionMemoryStore.add(0, sessionEntity)
-            sessionFlow.value = sessionMemoryStore.toList()
+        // Con l'opt-in va nel database cifrato e solo lì: una copia in RAM resterebbe visibile
+        // dopo aver eliminato o nascosto la cronologia salvata.
+        val dao = persistentDao()
+        if (dao != null) {
+            dao.insert(entity)
+            return
         }
 
-        // Salva nel database cifrato solo se l'utente ha attivato l'opt-in nelle impostazioni
-        persistentDao()?.insert(persistentEntity)
+        synchronized(sessionMemoryStore) {
+            sessionMemoryStore.add(0, entity.copy(id = nextSessionId.getAndDecrement()))
+            sessionFlow.value = sessionMemoryStore.toList()
+        }
     }
 
     suspend fun getRecentTranscriptions(): List<TranscriptionEntity> {

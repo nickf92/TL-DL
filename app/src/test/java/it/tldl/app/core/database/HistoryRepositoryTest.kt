@@ -184,4 +184,36 @@ class HistoryRepositoryTest {
         assertTrue(repo.hasSavedHistory())
         io.mockk.coVerify(exactly = 0) { dao.getAll() }
     }
+
+    @Test
+    fun `deleting the saved history leaves nothing visible`() = runTest {
+        var available = false
+        val repo = HistoryRepository(
+            daoProvider = {
+                if (available) DaoState.Open(io.mockk.mockk(relaxed = true))
+                else DaoState.Unavailable(IllegalStateException("KeyStore occupato"))
+            },
+            isOptInEnabled = true
+        )
+        repo.saveTranscription("memoria.m4a", "Solo in memoria")
+        available = true
+        repo.saveTranscription("salvata.m4a", "Salvata")
+
+        repo.disablePersistentHistory(deleteSaved = true)
+
+        assertTrue(repo.getRecentTranscriptions().isEmpty())
+    }
+
+    @Test
+    fun `transcriptions set aside do not stay visible in memory`() = runTest {
+        val repo = HistoryRepository(
+            daoProvider = { DaoState.Open(io.mockk.mockk(relaxed = true)) },
+            isOptInEnabled = true
+        )
+        repo.saveTranscription("salvata.m4a", "Salvata")
+
+        repo.disablePersistentHistory(deleteSaved = false)
+
+        assertTrue(repo.getRecentTranscriptions().isEmpty())
+    }
 }
