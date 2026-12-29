@@ -13,6 +13,9 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import it.tldl.app.core.audio.SharedAudioImporter
 import it.tldl.app.core.service.TranscriptionService
 import it.tldl.app.core.service.TranscriptionState
@@ -26,6 +29,8 @@ import it.tldl.app.ui.sheetUiState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 class TransparentShareActivity : ComponentActivity() {
 
@@ -75,6 +80,17 @@ class TransparentShareActivity : ComponentActivity() {
                     else getString(R.string.sheet_expired)
                 )
             )
+
+        // With the sheet on screen the result needs no notification; one shown meanwhile goes away.
+        requestId?.let { id ->
+            lifecycleScope.launch {
+                repeatOnLifecycle(Lifecycle.State.STARTED) {
+                    requestState.first { it.isTerminal }
+                    session.markSeen(id)
+                    TranscriptionService.dismissResult(this@TransparentShareActivity, id)
+                }
+            }
+        }
 
         setContent {
             it.tldl.app.ui.theme.TLDLTheme {

@@ -281,4 +281,17 @@ class TranscriptionSessionTest {
         assertEquals("WhatsApp", session.sourceOf(id))
         assertNull(session.sourceOf(other))
     }
+
+    @Test
+    fun `only the request on screen counts as seen`() = runTest {
+        val session = session(FakeTranscriber())
+        val shown = session.submit { audio("a") }
+        val other = session.submit { audio("b") }
+
+        session.markSeen(shown)
+
+        assertTrue(session.wasSeen(shown))
+        assertFalse(session.wasSeen(other))
+        assertFalse(session.wasSeen(42))
+    }
 }

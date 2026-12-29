@@ -44,6 +44,7 @@ class TranscriptionSession(
         var audio: File? = null
         var job: Job? = null
         var cancelled = false
+        var seen = false
     }
 
     private val lock = Any()
@@ -92,6 +93,13 @@ class TranscriptionSession(
     /** The state of request [id], or null when this process does not know it (e.g. it was restarted). */
     fun observe(id: Long): StateFlow<TranscriptionState>? =
         synchronized(lock) { requests[id] }?.state?.asStateFlow()
+
+    /** The result of request [id] is on screen: a notification would only repeat it. */
+    fun markSeen(id: Long) {
+        synchronized(lock) { requests[id]?.seen = true }
+    }
+
+    fun wasSeen(id: Long): Boolean = synchronized(lock) { requests[id]?.seen == true }
 
     /** The name of the app that shared the audio of request [id], when known. */
     fun sourceOf(id: Long): String? = synchronized(lock) { requests[id] }?.source
