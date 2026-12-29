@@ -40,7 +40,7 @@
     <string name="sheet_no_speech_body">Il vocale sembra vuoto o troppo disturbato.</string>
     <string name="sheet_no_speech_body_listen">Il vocale sembra vuoto o troppo disturbato. Puoi ascoltarlo qui sotto.</string>
     <string name="sheet_no_model_title">Serve un modello vocale</string>
-    <string name="sheet_no_model_body">TL;DL trascrive sul telefono, senza internet. Scarica un modello una volta sola dalle impostazioni, poi condividi di nuovo il vocale.</string>
+    <string name="sheet_no_model_body">TL;DL trascrive sul telefono, senza internet. Scarica un modello una volta sola, poi torna qui: il vocale verrà trascritto.</string>
     <string name="sheet_failed_title">Trascrizione non riuscita</string>
     <string name="sheet_cancelled_title">Trascrizione annullata</string>
     <string name="sheet_no_audio">Nessun vocale ricevuto</string>
@@ -106,6 +106,9 @@
     <string name="model_download_no_space">Spazio insufficiente sul telefono. Liberane un po\' e riprova.</string>
     <string name="model_metered_dialog_title">Scaricare senza Wi-Fi?</string>
     <string name="model_metered_dialog_body">%1$s pesa circa %2$s. Senza Wi-Fi il download usa i dati mobili del tuo piano.</string>
+    <string name="model_ready">Modello pronto</string>
+    <string name="model_ready_back_to_voice">Torna al vocale</string>
+    <string name="model_ready_done">Fatto</string>
     <string name="model_delete">Elimina %1$s</string>
     <string name="model_delete_dialog_title">Eliminare %1$s?</string>
     <string name="model_delete_dialog_body">Il modello viene tolto dal telefono. Per usarlo di nuovo dovrai riscaricarlo.</string>

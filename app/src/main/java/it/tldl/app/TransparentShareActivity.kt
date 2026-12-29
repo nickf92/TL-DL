@@ -24,6 +24,7 @@ import it.tldl.app.core.service.TranscriptionService
 import it.tldl.app.core.service.TranscriptionState
 import it.tldl.app.core.session.TranscriptionSession
 import it.tldl.app.core.session.TranscriptionSessions
+import it.tldl.app.core.stt.ModelManager
 import it.tldl.app.ui.copyText
 import it.tldl.app.ui.SheetBatch
 import it.tldl.app.ui.SheetPlayback
@@ -95,6 +96,7 @@ class TransparentShareActivity : ComponentActivity() {
         // With the sheet on screen the results need no notification; one shown meanwhile goes away.
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
+                transcribeIfModelReady()
                 requestIds.forEach { id ->
                     launch {
                         // Every result, also the one after a retry.
@@ -187,8 +189,8 @@ class TransparentShareActivity : ComponentActivity() {
                     onChooseModel = {
                         val intent = Intent(this@TransparentShareActivity, MainActivity::class.java)
                             .putExtra(MainActivity.EXTRA_OPEN_SETTINGS, true)
+                        // The sheet stays underneath, with its audio: see transcribeIfModelReady.
                         startActivity(intent)
-                        finish()
                     },
                     onOpenApp = {
                         val intent = Intent(this@TransparentShareActivity, MainActivity::class.java).apply {
@@ -307,6 +309,13 @@ class TransparentShareActivity : ComponentActivity() {
             activeMediaPlayer?.release()
         } catch (e: Exception) {}
         activeMediaPlayer = null
+    }
+
+    /** Back from the settings with a model: the voice messages that needed one start by themselves. */
+    private fun transcribeIfModelReady() {
+        val waiting = requestIds.filter { (stateOf(it) as? TranscriptionState.Error)?.reason == ErrorReason.NO_MODEL }
+        if (waiting.isEmpty() || ModelManager(this).getActiveModel() == null) return
+        if (waiting.count { session.retry(it) } > 0) startTranscriptionService()
     }
 
     private fun stateOf(id: Long): TranscriptionState = session.observe(id)?.value ?: TranscriptionState.Cancelled
