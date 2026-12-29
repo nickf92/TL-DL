@@ -33,7 +33,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -160,6 +162,8 @@ fun TranscriptionSheetContent(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                // In landscape or with large fonts not everything fits: the buttons stay reachable.
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 24.dp)
                 .padding(bottom = 24.dp)
                 .navigationBarsPadding(),
@@ -426,10 +430,12 @@ private fun TextCard(
     scrollState: ScrollState,
     selectable: Boolean = true,
 ) {
+    // At most half the window, so that in landscape there is room for the rest of the sheet.
+    val halfWindow = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() / 2 }
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 120.dp, max = 360.dp)
+            .heightIn(min = 120.dp, max = halfWindow.coerceIn(120.dp, 360.dp))
             .padding(vertical = 8.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
