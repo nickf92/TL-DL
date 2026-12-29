@@ -4,12 +4,14 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
+import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
+import androidx.core.os.bundleOf
 import it.tldl.app.core.session.TranscriptionSession
 import it.tldl.app.core.session.TranscriptionSessions
 import kotlinx.coroutines.CoroutineScope
@@ -59,6 +61,13 @@ class TranscriptionService : Service() {
         const val ACTION_CANCEL = "ACTION_CANCEL"
         /** Id of a [TranscriptionSession] request, also passed to the result screen. */
         const val EXTRA_REQUEST_ID = "EXTRA_REQUEST_ID"
+
+        /** Removes the result notification of request [id], now read; another request's one stays. */
+        fun dismissResult(context: Context, id: Long) {
+            val manager = context.getSystemService(NotificationManager::class.java) ?: return
+            val shown = manager.activeNotifications.firstOrNull { it.id == NOTIFICATION_ID }?.notification ?: return
+            if (shown.extras.getLong(EXTRA_REQUEST_ID, -1L) == id) manager.cancel(NOTIFICATION_ID)
+        }
     }
 
     override fun onCreate() {
@@ -116,12 +125,13 @@ class TranscriptionService : Service() {
     /** No work left: the notification shows the last result, without keeping the service alive. */
     private fun finishForeground() {
         val id = notifiedRequestId
-        val result = id?.let { resultContent(session.observe(it)?.value, session.sourceOf(it)) }
+        // Already read in the sheet: nothing to notify.
+        val result = id?.takeUnless { session.wasSeen(it) }?.let { resultContent(session.observe(it)?.value, session.sourceOf(it)) }
         if (result != null) {
             updateNotification(result, 100, isFinished = true)
             ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_DETACH)
         } else {
-            // Cancelled, or nothing ran: no result to open.
+            // Seen, cancelled, or nothing ran: no result to open.
             ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         }
         stopSelf()
@@ -198,6 +208,7 @@ class TranscriptionService : Service() {
             .setContentIntent(pendingIntent)
             .setOngoing(!isFinished)
             .setAutoCancel(isFinished)
+            .addExtras(bundleOf(EXTRA_REQUEST_ID to (notifiedRequestId ?: -1L)))
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
 
         if (!isFinished) {

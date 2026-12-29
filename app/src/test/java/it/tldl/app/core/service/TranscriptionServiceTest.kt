@@ -1,5 +1,6 @@
 package it.tldl.app.core.service
 
+import android.app.NotificationManager
 import android.content.Intent
 import android.os.Looper
 import it.tldl.app.core.session.TranscriptionSession
@@ -90,5 +91,23 @@ class TranscriptionServiceTest {
 
         assertEquals(TranscriptionState.Cancelled, session.observe(id)!!.value)
         assertTrue(shadowOf(service).isStoppedBySelf)
+    }
+
+    private fun notifications(service: TranscriptionService) =
+        shadowOf(service.getSystemService(NotificationManager::class.java)).allNotifications
+
+    @Test
+    fun `a result nobody saw stays in a notification until it is read`() {
+        val id = session.submit { audio() }
+        val service = startedService()
+        gate.complete(Unit)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(1, notifications(service).size)
+
+        TranscriptionService.dismissResult(service, id + 1)
+        assertEquals(1, notifications(service).size)
+
+        TranscriptionService.dismissResult(service, id)
+        assertEquals(0, notifications(service).size)
     }
 }
