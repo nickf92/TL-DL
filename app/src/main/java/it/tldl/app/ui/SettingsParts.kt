@@ -21,7 +21,7 @@ import it.tldl.app.core.stt.ModelInfo
 import it.tldl.app.ui.theme.TLDLTheme
 import java.util.Locale
 
-/** "3,1 GB" or "850 MB": free memory as people read it. */
+/** "3,1 GB" or "850 MB": a size as people read it. */
 fun formatMemory(mb: Long): String =
     if (mb >= 1024) String.format(Locale.ITALIAN, "%.1f GB", mb / 1024.0) else "$mb MB"
 

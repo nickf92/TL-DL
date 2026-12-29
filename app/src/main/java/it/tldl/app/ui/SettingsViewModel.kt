@@ -75,8 +75,9 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     private val _selectedTextCleanerId = MutableStateFlow("rules")
     val selectedTextCleanerId = _selectedTextCleanerId.asStateFlow()
 
-    private val _availableRam = MutableStateFlow(0L)
-    val availableRam = _availableRam.asStateFlow()
+    /** Room left on the phone for the models. */
+    private val _freeStorageMb = MutableStateFlow(0L)
+    val freeStorageMb = _freeStorageMb.asStateFlow()
 
     private val _isTextCleanerEnabled = MutableStateFlow(false)
     val isTextCleanerEnabled = _isTextCleanerEnabled.asStateFlow()
@@ -103,7 +104,6 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     private var downloads = emptyMap<String, ModelDownload>()
 
     init {
-        _availableRam.value = RamCalculator.getAvailableRamMb(application)
         _isTextCleanerEnabled.value = modelManager.isTextCleanerEnabled()
         _isHistoryOptInEnabled.value = prefs.getBoolean("enable_history_opt_in", false)
         refreshModels()
@@ -225,7 +225,8 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
             val available = modelManager.getAvailableModels()
             val activeSTT = modelManager.getActiveModel()
             val activeCleanerId = modelManager.getSelectedTextCleanerId()
-            val currentRam = _availableRam.value
+            val totalRam = RamCalculator.getTotalRamMb(getApplication())
+            _freeStorageMb.value = getApplication<Application>().filesDir.usableSpace / (1024 * 1024)
 
             _selectedTextCleanerId.value = activeCleanerId
             _hasActiveSTTModel.value = activeSTT != null && modelManager.isModelDownloaded(activeSTT.id)
@@ -241,7 +242,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                     info = info,
                     isDownloaded = downloaded,
                     isSelected = isSelected,
-                    isSafe = RamCalculator.isSafeForDevice(info, currentRam)
+                    isSafe = RamCalculator.suitsDevice(info, totalRam)
                 ).withDownload(downloads[info.id])
             }
 
