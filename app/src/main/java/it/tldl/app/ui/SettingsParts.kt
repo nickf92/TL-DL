@@ -176,6 +176,28 @@ fun ModelRow(
     )
 }
 
+/** The first model is on the phone: what to do next. */
+@Composable
+fun ModelReadyBar(action: String, onClick: () -> Unit) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                stringResource(R.string.model_ready),
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.weight(1f)
+            )
+            Spacer(Modifier.width(12.dp))
+            Button(onClick = onClick) { Text(action) }
+        }
+    }
+}
+
 @Preview(name = "Modelli")
 @Composable
 private fun ModelRowsPreview() = TLDLTheme(dynamicColor = false) {

@@ -13,6 +13,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -47,6 +48,7 @@ import it.tldl.app.ui.HistoryOffRow
 import it.tldl.app.ui.HistoryProblemCard
 import it.tldl.app.ui.HomeNotice
 import it.tldl.app.core.service.TranscriptionState
+import it.tldl.app.ui.ModelReadyBar
 import it.tldl.app.ui.ModelRow
 import it.tldl.app.ui.SettingsSection
 import it.tldl.app.ui.SingleChoiceDialog
@@ -67,7 +69,7 @@ import it.tldl.app.ui.SettingsViewModel
 class MainActivity : ComponentActivity() {
 
     companion object {
-        /** Opens the settings, where the models are, instead of the history. */
+        /** Opens the settings, where the models are, for a voice message waiting for one: going back returns to it. */
         const val EXTRA_OPEN_SETTINGS = "open_settings"
     }
 
@@ -103,7 +105,10 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    MainScreen(openSettings = intent.getBooleanExtra(EXTRA_OPEN_SETTINGS, false))
+                    MainScreen(
+                        openSettings = intent.getBooleanExtra(EXTRA_OPEN_SETTINGS, false),
+                        onReturnToSheet = { finish() }
+                    )
                 }
             }
         }
@@ -112,7 +117,11 @@ class MainActivity : ComponentActivity() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MainScreen(viewModel: SettingsViewModel = viewModel(), openSettings: Boolean = false) {
+fun MainScreen(
+    viewModel: SettingsViewModel = viewModel(),
+    openSettings: Boolean = false,
+    onReturnToSheet: () -> Unit = {}
+) {
     var isSettingsOpen by rememberSaveable { mutableStateOf(openSettings) }
     // Kept here, above both screens: a visit to the settings must not lose the place in the history.
     var searchQuery by rememberSaveable { mutableStateOf("") }
@@ -122,14 +131,17 @@ fun MainScreen(viewModel: SettingsViewModel = viewModel(), openSettings: Boolean
     var showClearHistoryDialog by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
 
-    BackHandler(enabled = isSettingsOpen) {
-        isSettingsOpen = false
+    val closeSettings = {
+        // Opened by a voice message that needs a model: back to it, not to the home.
+        if (openSettings) onReturnToSheet() else isSettingsOpen = false
     }
+    BackHandler(enabled = isSettingsOpen) { closeSettings() }
 
     if (isSettingsOpen) {
         SettingsScreen(
             viewModel = viewModel,
-            onBackClick = { isSettingsOpen = false }
+            onBackClick = { closeSettings() },
+            isFromSheet = openSettings
         )
     } else {
         Scaffold(
@@ -193,7 +205,9 @@ fun MainScreen(viewModel: SettingsViewModel = viewModel(), openSettings: Boolean
 @Composable
 fun SettingsScreen(
     viewModel: SettingsViewModel,
-    onBackClick: () -> Unit
+    onBackClick: () -> Unit,
+    /** Opened by a voice message that needs a model: going back returns to it. */
+    isFromSheet: Boolean = false
 ) {
     val transcriptionModels by viewModel.transcriptionModels.collectAsState()
     val cleaningModels by viewModel.cleaningModels.collectAsState()
@@ -326,6 +340,42 @@ fun SettingsScreen(
         )
     }
 
+    // Decided on arrival: the sections do not move while a model downloads.
+    val isFirstModel = rememberSaveable { !viewModel.hasActiveSTTModel.value }
+    val hasModel by viewModel.hasActiveSTTModel.collectAsState()
+
+    fun LazyListScope.modelItems() {
+        item(key = "section_models") { SettingsSection(stringResource(R.string.settings_section_models)) }
+        item(key = "free_storage") {
+            Text(
+                text = stringResource(R.string.settings_free_storage, formatMemory(freeStorageMb)),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+            )
+        }
+        items(
+            items = transcriptionModels,
+            key = { it.info.id },
+            contentType = { "model_item" }
+        ) { modelState ->
+            ModelRow(
+                state = modelState,
+                onDownloadClick = onDownload,
+                onSelectClick = onSelectSTT,
+                onCancelDownload = onCancelDownload,
+                onDeleteClick = { id ->
+                    val info = transcriptionModels.find { it.info.id == id }?.info
+                    if (info != null) {
+                        modelToDelete = info
+                    } else {
+                        onDelete(id)
+                    }
+                }
+            )
+        }
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -339,6 +389,12 @@ fun SettingsScreen(
                     }
                 }
             )
+        },
+        bottomBar = {
+            if (isFirstModel && hasModel) ModelReadyBar(
+                action = stringResource(if (isFromSheet) R.string.model_ready_back_to_voice else R.string.model_ready_done),
+                onClick = onBackClick
+            )
         }
     ) { padding ->
         LazyColumn(
@@ -347,6 +403,9 @@ fun SettingsScreen(
                 .padding(padding),
             contentPadding = PaddingValues(bottom = 24.dp)
         ) {
+            // Without a model nothing works: choosing one comes first.
+            if (isFirstModel) modelItems()
+
             item(key = "section_transcription") { SettingsSection(stringResource(R.string.settings_section_transcription)) }
             item(key = "transcription_language") {
                 ValueSetting(
@@ -378,35 +437,7 @@ fun SettingsScreen(
                 )
             }
 
-            item(key = "section_models") { SettingsSection(stringResource(R.string.settings_section_models)) }
-            item(key = "free_storage") {
-                Text(
-                    text = stringResource(R.string.settings_free_storage, formatMemory(freeStorageMb)),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
-                )
-            }
-            items(
-                items = transcriptionModels,
-                key = { it.info.id },
-                contentType = { "model_item" }
-            ) { modelState ->
-                ModelRow(
-                    state = modelState,
-                    onDownloadClick = onDownload,
-                    onSelectClick = onSelectSTT,
-                    onCancelDownload = onCancelDownload,
-                    onDeleteClick = { id ->
-                        val info = transcriptionModels.find { it.info.id == id }?.info
-                        if (info != null) {
-                            modelToDelete = info
-                        } else {
-                            onDelete(id)
-                        }
-                    }
-                )
-            }
+            if (!isFirstModel) modelItems()
 
             // Only worth a section when there is more than the built-in rules to choose from.
             if (cleaningModels.isNotEmpty()) {

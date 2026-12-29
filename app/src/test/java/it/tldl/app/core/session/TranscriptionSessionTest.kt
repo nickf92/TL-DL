@@ -346,4 +346,21 @@ class TranscriptionSessionTest {
         assertFalse(done.retry(unreadable))
         assertFalse(done.retry(42))
     }
+
+    @Test
+    fun `a request without a model can start again once there is one`() = runTest {
+        var hasModel = false
+        val session = TranscriptionSession(sessionScope(), transcriber = { _, onState ->
+            if (!hasModel) throw MissingModelException("Nessun modello scaricato")
+            onState(TranscriptionState.Success("fatto"))
+        })
+        val id = session.submit { audio("a") }
+        advanceUntilIdle()
+
+        hasModel = true
+        assertTrue(session.retry(id))
+        advanceUntilIdle()
+
+        assertEquals(TranscriptionState.Success("fatto"), session.observe(id)!!.value)
+    }
 }
