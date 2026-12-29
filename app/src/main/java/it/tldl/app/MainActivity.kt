@@ -11,6 +11,7 @@ import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -93,6 +94,8 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Clock and battery dark on the light theme and light on the dark one, on every version.
+        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
 
         // Shared audio left in the cache by a sheet closed mid-transcription or a killed process.
@@ -180,6 +183,8 @@ fun MainScreen(viewModel: SettingsViewModel = viewModel(), openSettings: Boolean
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(padding)
+                    .consumeWindowInsets(padding)
+                    .imePadding()
             ) {
                 HistoryScreen(
                     viewModel = viewModel,
