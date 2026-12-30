@@ -1,6 +1,6 @@
 name: Prova con pagine da 16 KB
 
-# Slow, and only the native libraries can break it: it runs when they may have changed.
+# Slow, and only needed for the native libraries and the audio decoding: it runs when they may have changed.
 on:
   workflow_dispatch:
   pull_request:
@@ -8,6 +8,7 @@ on:
       - gradle/libs.versions.toml
       - app/build.gradle.kts
       - app/src/androidTest/**
+      - app/src/main/java/it/tldl/app/core/audio/**
       - .github/workflows/emulator-16kb.yml
 
 permissions:
@@ -18,7 +19,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
-      IMAGE: system-images;android-35;google_apis_ps16k;x86_64
+      IMAGE: system-images;android-36;google_apis_ps16k;x86_64
       ANDROID_AVD_HOME: /home/runner/avd
     steps:
       - name: Check out repository
@@ -42,7 +43,9 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
           tools="$ANDROID_HOME/cmdline-tools/latest/bin"
-          yes | "$tools/sdkmanager" "$IMAGE" emulator platform-tools > /dev/null
+          # The download sometimes arrives corrupted: up to three attempts.
+          sdk() { yes | "$tools/sdkmanager" "$IMAGE" emulator platform-tools > /dev/null; }
+          sdk || sdk || sdk
           mkdir -p "$ANDROID_AVD_HOME"
           echo no | "$tools/avdmanager" create avd -n ps16k -k "$IMAGE"
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
@@ -73,5 +76,7 @@ jobs:
         if: failure()
         run: |
           tail -50 emulator.log || true
+          adb logcat -b crash -d || true
+          adb logcat -b events -d | grep -E "am_(crash|kill|proc_died|proc_start|anr).*tldl" || true
           adb logcat -d | grep -E "AndroidRuntime|DEBUG|tldl|ModelDownload|Transcription|History|linker" | tail -150 || true
           find app/build/outputs/androidTest-results -name '*.xml' -exec cat {} + || true
