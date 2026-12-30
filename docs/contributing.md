@@ -93,6 +93,16 @@ Per eseguire tutti i test unitari locali via CLI:
 ./gradlew testDebugUnitTest
 ```
 
+### Prova su emulatore
+
+`app/src/androidTest/` contiene una prova completa su Android vero: scarica Whisper Base, trascrive un vocale e lo rilegge
+dalla cronologia cifrata. In CI la esegue `emulator-16kb.yml` su un emulatore con pagine da 16 KB, quando cambiano le
+dipendenze o la build. In locale, con un telefono o un emulatore collegato (cancella i dati dell'app di debug):
+
+```bash
+./gradlew connectedDebugAndroidTest
+```
+
 ### Verifica della release
 
 Prima di distribuire una versione eseguire:

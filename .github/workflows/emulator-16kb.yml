@@ -1,0 +1,77 @@
+name: Prova con pagine da 16 KB
+
+# Slow, and only the native libraries can break it: it runs when they may have changed.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - gradle/libs.versions.toml
+      - app/build.gradle.kts
+      - app/src/androidTest/**
+      - .github/workflows/emulator-16kb.yml
+
+permissions:
+  contents: read
+
+jobs:
+  smoke-16kb:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      IMAGE: system-images;android-35;google_apis_ps16k;x86_64
+      ANDROID_AVD_HOME: /home/runner/avd
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@017a9effdb900e5b5b2fddfb590a105619dca3c3 # v4.4.2
+
+      - name: Build the debug, test and release-like APKs
+        run: ./gradlew assembleDebug assembleDebugAndroidTest assembleBenchmark -PemulatorAbi
+
+      - name: Start an emulator with 16 KB pages
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          tools="$ANDROID_HOME/cmdline-tools/latest/bin"
+          yes | "$tools/sdkmanager" "$IMAGE" emulator platform-tools > /dev/null
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | "$tools/avdmanager" create avd -n ps16k -k "$IMAGE"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          nohup "$ANDROID_HOME/emulator/emulator" @ps16k -no-window -no-audio -no-boot-anim -no-snapshot \
+            -gpu swiftshader_indirect -memory 4096 -partition-size 6144 > emulator.log 2>&1 &
+          timeout 600 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell \
+            'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+
+      - name: Check the page size
+        run: |
+          size=$(adb shell getconf PAGE_SIZE | tr -d '\r')
+          echo "PAGE_SIZE=$size"
+          [ "$size" = 16384 ]
+
+      - name: Start the release build
+        run: |
+          adb install app/build/outputs/apk/benchmark/app-benchmark.apk
+          adb logcat -c
+          adb shell am start -W -n it.tldl.app.bench/it.tldl.app.MainActivity | tee start.txt
+          grep -q "Status: ok" start.txt
+          sleep 10
+          adb shell pidof it.tldl.app.bench
+
+      - name: Transcribe a voice message and read the encrypted history
+        run: ./gradlew connectedDebugAndroidTest
+
+      - name: Show the logs
+        if: failure()
+        run: |
+          tail -50 emulator.log || true
+          adb logcat -d | grep -E "AndroidRuntime|DEBUG|tldl|ModelDownload|Transcription|History|linker" | tail -150 || true
+          find app/build/outputs/androidTest-results -name '*.xml' -exec cat {} + || true
