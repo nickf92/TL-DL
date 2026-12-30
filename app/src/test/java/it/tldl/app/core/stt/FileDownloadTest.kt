@@ -9,7 +9,6 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -35,7 +34,17 @@ class FileDownloadTest {
     @After
     fun tearDown() = server.shutdown()
 
-    private fun download(): DownloadOutcome = runBlocking { downloadFile(client, server.url("/model.onnx").toString(), target) }
+    /** Downloads a file that the catalog describes as "0123456789". */
+    private fun download(): DownloadOutcome = runBlocking {
+        val file = ModelFile(
+            role = ModelFileRole.ENCODER,
+            name = "model.onnx",
+            url = server.url("/model.onnx").toString(),
+            sizeBytes = 10,
+            sha256 = "84d89877f0d4041efb6bf91a16f0248f2fd573e6af05c19f96bedb9f882f7882",
+        )
+        downloadFile(client, file, target)
+    }
 
     @Test
     fun `a complete download leaves only the file`() {
@@ -80,6 +89,40 @@ class FileDownloadTest {
     }
 
     @Test
+    fun `a file with the wrong content is thrown away and not downloaded again`() {
+        server.enqueue(MockResponse().setBody("012345678X"))
+
+        assertEquals(DownloadOutcome.FAILED, download())
+
+        assertFalse(target.exists())
+        assertFalse(temp.exists())
+    }
+
+    @Test
+    fun `a part of another version makes the download start over`() {
+        temp.writeText("xxxxx")
+        server.enqueue(MockResponse().setResponseCode(206).setHeader("Content-Range", "bytes 5-9/10").setBody("56789"))
+        server.enqueue(MockResponse().setBody("0123456789"))
+
+        assertEquals(DownloadOutcome.RETRY, download())
+        assertFalse(target.exists())
+        assertFalse(temp.exists())
+
+        assertEquals(DownloadOutcome.DONE, download())
+        assertEquals("0123456789", target.readText())
+    }
+
+    @Test
+    fun `a download stopped just before the check needs no network`() {
+        temp.writeText("0123456789")
+
+        assertEquals(DownloadOutcome.DONE, download())
+
+        assertEquals("0123456789", target.readText())
+        assertEquals(0, server.requestCount)
+    }
+
+    @Test
     fun `a lost connection is tried again and never shows a partial file`() {
         server.enqueue(MockResponse().setBody("0".repeat(200_000)).setSocketPolicy(SocketPolicy.DISCONNECT_DURING_RESPONSE_BODY))
 
@@ -100,11 +143,8 @@ class FileDownloadTest {
 
     @Test
     fun `the percentage covers the whole model and leaves 100 for the end`() {
-        assertEquals(0, downloadPercent(0, 100, 0))
-        assertEquals(40, downloadPercent(40, 100, 60))
-        // Larger than the catalog says.
-        assertEquals(50, downloadPercent(100, 100, 200))
-        assertEquals(99, downloadPercent(100, 100, 100))
-        assertTrue(downloadPercent(5, 0, 0) in 0..99)
+        assertEquals(0, downloadPercent(0, 200))
+        assertEquals(40, downloadPercent(80, 200))
+        assertEquals(99, downloadPercent(200, 200))
     }
 }

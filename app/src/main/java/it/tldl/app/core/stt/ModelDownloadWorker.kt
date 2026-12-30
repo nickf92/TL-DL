@@ -93,14 +93,14 @@ class ModelDownloadWorker(
     /** One file after the other, skipping those already there; stops at the first that fails. */
     private suspend fun downloadModel(model: ModelInfo, onPercent: suspend (Int) -> Unit): DownloadOutcome {
         val modelDir = File(applicationContext.filesDir, "models/${model.id}").apply { mkdirs() }
-        val expectedBytes = model.sizeMb * 1024 * 1024
+        val totalBytes = model.files.sumOf { it.sizeBytes }
         var finishedBytes = 0L
         var lastPercent = 0
         for (file in model.files) {
             val target = File(modelDir, file.name)
             if (!target.exists()) {
-                val outcome = downloadFile(client, file.url, target) { done, total ->
-                    val percent = downloadPercent(finishedBytes + done, expectedBytes, finishedBytes + total)
+                val outcome = downloadFile(client, file, target) { done ->
+                    val percent = downloadPercent(finishedBytes + done, totalBytes)
                     if (percent > lastPercent) {
                         lastPercent = percent
                         onPercent(percent)
@@ -108,7 +108,7 @@ class ModelDownloadWorker(
                 }
                 if (outcome != DownloadOutcome.DONE) return outcome
             }
-            finishedBytes += target.length()
+            finishedBytes += file.sizeBytes
         }
         return DownloadOutcome.DONE
     }
