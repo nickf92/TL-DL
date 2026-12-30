@@ -94,6 +94,10 @@ android {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
+        jniLibs {
+            // sherpa-onnx's C and C++ interfaces: the app uses only the Kotlin one (libsherpa-onnx-jni.so).
+            excludes += listOf("**/libsherpa-onnx-c-api.so", "**/libsherpa-onnx-cxx-api.so")
+        }
     }
 }
 
