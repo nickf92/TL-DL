@@ -423,6 +423,24 @@ fun SettingsScreen(
     // Decided on arrival: the sections do not move while a model downloads.
     val isFirstModel = rememberSaveable { !hasModel }
 
+    fun LazyListScope.appearanceItems() {
+        item(key = "section_appearance") { SettingsSection(stringResource(R.string.settings_section_appearance)) }
+        item(key = "theme") {
+            ValueSetting(
+                title = stringResource(R.string.settings_theme),
+                value = themeOptions.first { it.first == themeMode.name }.second,
+                onClick = { isThemeDialogOpen = true }
+            )
+        }
+        if (Appearance.hasPhoneColors) item(key = "colors") {
+            ValueSetting(
+                title = stringResource(R.string.settings_colors),
+                value = colorOptions.first { it.first == usesPhoneColors.toString() }.second,
+                onClick = { isColorsDialogOpen = true }
+            )
+        }
+    }
+
     fun LazyListScope.modelItems() {
         item(key = "section_models") { SettingsSection(stringResource(R.string.settings_section_models)) }
         item(key = "free_storage") {
@@ -483,8 +501,8 @@ fun SettingsScreen(
                 .padding(padding),
             contentPadding = PaddingValues(bottom = 24.dp)
         ) {
-            // Without a model nothing works: choosing one comes first.
-            if (isFirstModel) modelItems()
+            // Without a model nothing works: choosing one comes first, next to the other transcription settings.
+            if (isFirstModel) modelItems() else appearanceItems()
 
             item(key = "section_transcription") { SettingsSection(stringResource(R.string.settings_section_transcription)) }
             item(key = "transcription_language") {
@@ -509,36 +527,7 @@ fun SettingsScreen(
                 )
             }
 
-            item(key = "section_privacy") { SettingsSection(stringResource(R.string.settings_section_privacy)) }
-            item(key = "history_opt_in_switch") {
-                SwitchSetting(
-                    title = stringResource(R.string.settings_history),
-                    description = stringResource(R.string.settings_history_description),
-                    checked = isHistoryOptIn,
-                    onCheckedChange = { enabled ->
-                        if (!enabled && viewModel.hasSavedHistory()) showDisableHistoryDialog = true
-                        else viewModel.toggleHistoryOptIn(enabled)
-                    }
-                )
-            }
-
-            item(key = "section_appearance") { SettingsSection(stringResource(R.string.settings_section_appearance)) }
-            item(key = "theme") {
-                ValueSetting(
-                    title = stringResource(R.string.settings_theme),
-                    value = themeOptions.first { it.first == themeMode.name }.second,
-                    onClick = { isThemeDialogOpen = true }
-                )
-            }
-            if (Appearance.hasPhoneColors) item(key = "colors") {
-                ValueSetting(
-                    title = stringResource(R.string.settings_colors),
-                    value = colorOptions.first { it.first == usesPhoneColors.toString() }.second,
-                    onClick = { isColorsDialogOpen = true }
-                )
-            }
-
-            if (!isFirstModel) modelItems()
+            if (isFirstModel) appearanceItems() else modelItems()
 
             // Only worth a section when there is more than the built-in rules to choose from.
             if (cleaningModels.isNotEmpty()) {
@@ -568,6 +557,19 @@ fun SettingsScreen(
                         onDeleteClick = onDelete
                     )
                 }
+            }
+
+            item(key = "section_privacy") { SettingsSection(stringResource(R.string.settings_section_privacy)) }
+            item(key = "history_opt_in_switch") {
+                SwitchSetting(
+                    title = stringResource(R.string.settings_history),
+                    description = stringResource(R.string.settings_history_description),
+                    checked = isHistoryOptIn,
+                    onCheckedChange = { enabled ->
+                        if (!enabled && viewModel.hasSavedHistory()) showDisableHistoryDialog = true
+                        else viewModel.toggleHistoryOptIn(enabled)
+                    }
+                )
             }
 
             aboutItems(onLicensesClick = { isLicensesDialogOpen = true })
