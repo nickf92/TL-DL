@@ -73,7 +73,8 @@ fun TranscriptionBottomSheet(
     /** Offered while a transcription runs, when its end would go unnoticed; null hides it. */
     onEnableNotifications: (() -> Unit)? = null,
     /** Set when several voice messages were shared at once. */
-    batch: SheetBatch? = null
+    batch: SheetBatch? = null,
+    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() }
 ) {
     var isAppOpened by remember { mutableStateOf(false) }
     val openAppLabel = stringResource(R.string.action_open_app)
@@ -133,6 +134,7 @@ fun TranscriptionBottomSheet(
             onRetryClick = onRetryClick,
             onEnableNotifications = onEnableNotifications,
             batch = batch,
+            snackbarHostState = snackbarHostState,
             onOpenApp = {
                 if (!isAppOpened) {
                     isAppOpened = true
@@ -166,9 +168,9 @@ fun TranscriptionSheetContent(
     onRetryClick: () -> Unit = {},
     onEnableNotifications: (() -> Unit)? = null,
     batch: SheetBatch? = null,
+    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
     val haptics = LocalHapticFeedback.current
-    val snackbarHostState = remember { SnackbarHostState() }
     val copiedText = stringResource(R.string.text_copied)
     val coroutineScope = rememberCoroutineScope()
 
