@@ -28,6 +28,8 @@ data class ModelItemState(
     val isWaiting: Boolean = false,
     val downloadProgress: Int = 0,
     val isSafe: Boolean = true,
+    /** The best model of the catalog for this phone. */
+    val isRecommended: Boolean = false,
     val error: ModelError? = null
 )
 
@@ -230,6 +232,8 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
             val activeSTT = modelManager.getActiveModel()
             val activeCleanerId = modelManager.getSelectedTextCleanerId()
             val totalRam = RamCalculator.getTotalRamMb(getApplication())
+            val offered = available.filter { it.category == ModelCategory.TRANSCRIPTION && !it.isReplaced }
+            val recommended = RamCalculator.bestModel(offered, totalRam)
             _freeStorageMb.value = getApplication<Application>().filesDir.usableSpace / (1024 * 1024)
 
             _selectedTextCleanerId.value = activeCleanerId
@@ -246,7 +250,8 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                     info = info,
                     isDownloaded = downloaded,
                     isSelected = isSelected,
-                    isSafe = RamCalculator.suitsDevice(info, totalRam)
+                    isSafe = RamCalculator.suitsDevice(info, totalRam),
+                    isRecommended = info.id == recommended?.id
                 ).withDownload(downloads[info.id])
             }
 

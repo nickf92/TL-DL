@@ -27,6 +27,6 @@ class SettingsPartsTest {
     @Test
     fun `model fit is said in words`() {
         assertEquals("Adatto al tuo telefono", modelFit(true))
-        assertEquals("Potrebbe essere lento su questo telefono", modelFit(false))
+        assertEquals("Potrebbe richiedere troppa memoria per questo telefono", modelFit(false))
     }
 }

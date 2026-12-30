@@ -9,6 +9,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -143,6 +144,19 @@ class TranscriptionPipelineTest {
         ).execute(testAudioFile) {}
 
         assertEquals("en", fakeSttEngine.initializedWithLanguage)
+    }
+
+    @Test
+    fun `the model chosen by the user wins over the best one`() {
+        installModel("whisper-base")
+        installModel("parakeet-ultra")
+        assertNotNull(modelManager.getActiveModel())
+
+        modelManager.setSelectedModel("whisper-base")
+        assertEquals("whisper-base", modelManager.getActiveModel()?.id)
+
+        modelManager.setSelectedModel("parakeet-ultra")
+        assertEquals("parakeet-ultra", modelManager.getActiveModel()?.id)
     }
 
     @Test

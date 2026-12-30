@@ -30,7 +30,7 @@ object ModelCatalog {
             type = ModelType.valueOf(model.getString("type").uppercase()),
             ramRequiredMb = model.getLong("ramRequiredMb"),
             sizeMb = files.sumOf { it.sizeBytes } / 1_000_000,
-            isIdealCap = model.getBoolean("recommended"),
+            italianErrorPercent = model.getDouble("italianErrorPercent"),
             isReplaced = model.optBoolean("replaced"),
             files = files,
         )

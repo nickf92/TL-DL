@@ -82,6 +82,7 @@ class ModelManager(private val context: Context) {
         return success
     }
 
+    /** The model the user chose or, without a choice, the best downloaded one for this phone. */
     fun getActiveModel(): ModelInfo? {
         val selectedId = getSelectedModelId()
         if (selectedId != null && isModelDownloaded(selectedId)) {
@@ -91,11 +92,8 @@ class ModelManager(private val context: Context) {
         val downloaded = getAvailableModels()
             .filter { it.category == ModelCategory.TRANSCRIPTION }
             .filter { isModelDownloaded(it.id) }
-            
-        if (downloaded.isEmpty()) return null
 
-        val freeRam = RamCalculator.getAvailableRamMb(context)
-        return RamCalculator.selectSmartDefaultModel(downloaded, freeRam) ?: downloaded.first()
+        return RamCalculator.bestModel(downloaded, RamCalculator.getTotalRamMb(context))
     }
 }
 
