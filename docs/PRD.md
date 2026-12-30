@@ -18,9 +18,9 @@ Il progetto si fonda su tre pilastri:
 * **Conversione Audio:** `Android MediaCodec` nativo (hardware-accelerated, APK leggero), che copre tutti i formati dei vocali. FFmpegKit è stato rimosso (#141).
 
 ## 3. Gestione Modelli AI
-* **Hosting:** I modelli verranno ospitati su un repository pubblico di **Hugging Face** gestito dal creatore dell'app.
+* **Hosting:** I modelli si scaricano da **Hugging Face**. Oggi arrivano dai repository pubblici dell'autore di `sherpa-onnx`; l'obiettivo è un repository gestito dal creatore dell'app.
 * **Catalogo Modelli (JSON Manifest) — pianificato ([#10](https://github.com/nickf92/TL-DR/issues/10), [#130](https://github.com/nickf92/TL-DR/issues/130)):** L'app includerà un manifest locale pre-incluso (`bundled_manifest.json`) nei file Asset per funzionare subito al 100% offline, e sincronizzerà l'elenco remoto da Hugging Face quando la rete è disponibile.
-* **Onboarding "Smart Default":** Al primo avvio, l'app calcola la RAM totale e libera del dispositivo. In base a questo dato, propone automaticamente il compromesso ideale tra velocità e precisione. L'utente può accettare il suggerimento con un tap o accedere alla lista completa (con indicatori di sicurezza verdi) per cambiare modello.
+* **Onboarding "Smart Default":** L'app consiglia un modello con un buon compromesso tra velocità e precisione (oggi Whisper Base) e indica, per ognuno, se è adatto alla RAM totale del telefono. L'utente sceglie dalla lista completa.
 
 ## 4. Esperienza Utente (UX) e Flussi
 ### 4.1. Trascrizione
@@ -32,29 +32,28 @@ Il progetto si fonda su tre pilastri:
 * **Memoria di Sessione (Default):** Finché il sistema non uccide l'app in background, i testi recenti restano in RAM. Questo evita di dover ritrascrivere lo stesso audio se l'utente lo ricondivide per sbaglio pochi secondi dopo.
 * **Cronologia Locale (Opt-in Cifrato):** Nelle impostazioni è presente un'opzione (disattivata di default) per salvare in modo permanente le trascrizioni in un database `Room` locale cifrato con chiavi gestite dall'**Android KeyStore** (AES-256 / SQLCipher).
 
----
-Per le specifiche tecniche dettagliate e l'architettura dei componenti, fare riferimento a [architecture_specs.md](file:///Users/nicola/Progetti/TL;DR/docs/architecture_specs.md).
-
-
 ### 4.3. UI e Design System
 * **Material You:** L'interfaccia sfrutta i colori dinamici di Android, adattandosi allo sfondo dell'utente.
 * **AMOLED Dark:** Supporto nativo e ottimizzato per il nero assoluto, per risparmiare batteria e offrire un look tecnico in modalità scura.
 * **Azioni Rapide:** A fine trascrizione saranno presenti pulsanti per copiare il testo o ricondividerlo.
+* **Aspetto a scelta:** Tema (sistema, chiaro o scuro) e, da Android 12, colori (sistema o verde TL;DL).
+
+Per le specifiche tecniche dettagliate e l'architettura dei componenti, fare riferimento a [architecture_specs.md](architecture_specs.md).
 
 ## 5. Architettura Software (High-Level)
 Per garantire che in futuro sia facile aggiungere nuovi motori, il livello di dominio implementerà il pattern **Strategy**:
 
 * `SpeechToTextEngine`: Interfaccia Kotlin base.
-* `SherpaEngine` / `WhisperEngine`: Classi che implementano l'interfaccia e gestiscono i bridge JNI.
+* `SherpaOnnxEngine`: la classe che la implementa, per Whisper e Parakeet, attraverso il bridge JNI di `sherpa-onnx`.
 * Regola d'oro: **Un solo modello caricato in RAM alla volta**. Il caricamento di un nuovo modello forza l'invocazione di `release()` sul precedente per evitare crash di Out-Of-Memory (OOM).
 
 ## 6. Sviluppi Avanzati (Day 2 / Testing Build)
-Le prime versioni includeranno un menu "Avanzate / Sperimentale" nelle impostazioni per testare e validare le seguenti funzionalità opzionali sul campo:
+Funzionalità nate come opzionali e sperimentali, con il loro stato:
 
 ### 6.1. Voice Activity Detection (VAD)
 Un sistema di filtraggio pre-elaborazione (es. Silero VAD) per identificare ed eliminare i segmenti di silenzio prima di passare l'audio al motore AI.
 * **Stato:** implementato con Silero VAD, sempre attivo per Whisper e Parakeet.
-* **Controllo Utente (non implementato):** Nelle impostazioni "Sperimentali" saranno presenti le opzioni di aggressività del VAD (Disattivato / Conservativo / Aggressivo) per testare l'impatto su velocità e qualità della punteggiatura.
+* **Controllo Utente (non implementato):** Un menu "Sperimentale" nelle impostazioni offrirebbe le opzioni di aggressività del VAD (Disattivato / Conservativo / Aggressivo) per testare l'impatto su velocità e qualità della punteggiatura.
 
 ### 6.2. Post-Processing Formattazione
 Un modulo opzionale, separato dal motore principale, eseguito a trascrizione completata.

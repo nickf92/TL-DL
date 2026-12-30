@@ -1,26 +1,41 @@
-# Specifiche di Implementazione: Integrazione Sherpa-ONNX e Gestione Modelli
+# Specifica Tecnica: Motore Sherpa-ONNX e Scelta del Modello
 
-## 1. Architettura JNI e Gestione Trascrizione
-La gestione del motore Sherpa-ONNX sarà centralizzata in una classe Kotlin dedicata, incaricata di interfacciarsi con la libreria C++ nativa tramite JNI.
+**Modulo:** `it.tldl.app.core.stt`  
+**Aggiornata:** 30 dicembre 2026
 
-**Firme e Metodi Principali (Bridge JNI)**
-*   **`initialize(modelPath: String)`:** Inizializza l'istanza del motore caricando i file del modello dal percorso specificato.
-*   **`destroy()`:** Si occupa di liberare la memoria e chiudere la sessione in modo sicuro al termine delle operazioni.
+## 1. Motore STT (`SherpaOnnxEngine`)
 
-**Logica di Elaborazione Audio**
-*   **Approccio Unificato (Streaming):** L'applicazione implementerà e utilizzerà *esclusivamente* la modalità di trascrizione in streaming (a blocchi).
-*   **Trascrizione File Interi:** L'elaborazione di registrazioni audio già concluse avverrà passando i dati a chunk al metodo di streaming. Questo avviene in modo completamente trasparente per l'utente e permette di mantenere una singola pipeline logica nel codice.
-*   **Esecuzione in Background:** Il processo di elaborazione audio sarà demandato a un servizio in background scollegato dal ciclo di vita della UI (es. Bottom Sheet). Se l'utente chiude la finestra durante un'elaborazione lunga, il servizio continuerà a processare i blocchi audio successivi senza perdere il lavoro già fatto, per poi notificare il completamento.
+`SherpaOnnxEngine` implementa `SpeechToTextEngine` con la libreria precompilata `sherpa-onnx`:
+
+*   **`initialize(modelDirectory, language, type)`:** carica Whisper o Parakeet dalla cartella del modello. Se modello e lingua sono quelli già in memoria non fa nulla, altrimenti libera prima il precedente.
+*   **`transcribe(audio, onProgress)`:** legge i blocchi PCM a 16 kHz man mano che il decoder li produce. Il VAD trova il parlato, che viene trascritto in blocchi da al massimo 28 s. Dopo ogni blocco comunica il testo riconosciuto fino a quel momento.
+*   **`release()`:** libera il riconoscitore e il VAD.
+
+**Memoria e velocità**
+*   La memoria usata non dipende dalla durata del file: decoder e motore lavorano insieme, collegati da un `Channel` limitato.
+*   I thread di inferenza sono uno per core, al massimo 4.
+*   Il modello resta in memoria per 2 minuti dopo l'ultima trascrizione (`TranscriptionSessions`), oppure finché il sistema non chiede memoria.
+
+**Esecuzione in background:** la trascrizione appartiene a `TranscriptionSession`, non alla UI. Se l'utente chiude il foglio, continua.
 
 ---
 
-## 2. Logica di Suggerimento Modelli e Calcolo RAM
-Il sistema di selezione del modello ottimizzerà le risorse del dispositivo bilanciando le prestazioni di trascrizione con il consumo di memoria (RAM libera).
+## 2. Modelli e RAM
 
-**Criteri di Selezione Automatica**
-*   **Modello Ideale (Cap):** Verrà individuato in fase di test un modello "medio-piccolo" con un rapporto eccellente tra prestazioni e peso in memoria. Questo modello rappresenterà la **soglia massima** per i suggerimenti automatici. Anche sui dispositivi top di gamma con grandi quantità di RAM libera, l'app consiglierà questo modello ideale per evitare sprechi inutili di memoria.
-*   **Scalabilità (Fallback):** In caso di dispositivi con RAM libera ridotta, l'algoritmo scalerà il suggerimento verso modelli progressivamente più piccoli, garantendo il caricamento sicuro a discapito di una marginale perdita di precisione.
+| Modello | Download | RAM richiesta | Lingue |
+| :--- | :--- | :--- | :--- |
+| **Whisper Base** (consigliato) | 150 MB | 600 MB | Multilingua |
+| **Whisper Small** | 375 MB | 1200 MB | Multilingua |
+| **Parakeet TDT v3** | 671 MB | 1500 MB | 25 lingue europee, riconosciute da solo |
 
-**Interfaccia Utente (UI) e Libertà di Scelta**
-*   **Indicatori Visivi:** La lista dei modelli scaricabili/utilizzabili presenterà un feedback visivo (es. testo o icona di colore **verde**) per indicare chiaramente quali modelli possono essere caricati in sicurezza in base alla RAM libera *attuale* del dispositivo.
-*   **Override dell'Utente:** L'utente avrà sempre l'ultima parola. Potrà ignorare il modello suggerito dall'app e selezionarne manualmente uno più grande, a patto che l'indicatore visivo confermi che il modello scelto rientra nei limiti di sicurezza della memoria del telefono, evitando così crash per *Out Of Memory*.
+Il catalogo è in `ModelManager.getAvailableModels()`.
+
+**Indicazione nella lista (`RamCalculator.suitsDevice`)**
+*   Un modello è "Adatto al tuo telefono" se richiede al massimo il 40% della RAM **totale**. Altrimenti l'app avvisa che potrebbe essere lento.
+*   Si usa la RAM totale, e non quella libera, perché il giudizio riguarda il telefono e non deve cambiare con le app aperte.
+*   È un'indicazione: l'utente può comunque scaricare e usare qualsiasi modello.
+
+**Scelta automatica (`ModelManager.getActiveModel`)**
+*   Vale solo finché l'utente non sceglie un modello con "Usa", e considera solo quelli già scaricati.
+*   Usa la RAM **libera** in quel momento: tra i modelli che ne richiedono al massimo l'80% prende Whisper Base, se c'è, altrimenti il più grande.
+*   Se nessuno rientra nel limite, usa il primo modello scaricato.
