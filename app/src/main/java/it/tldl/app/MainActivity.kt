@@ -44,6 +44,8 @@ import it.tldl.app.core.database.TranscriptionEntity
 import it.tldl.app.core.stt.ModelInfo
 import it.tldl.app.core.stt.canCleanText
 import it.tldl.app.core.stt.TRANSCRIPTION_LANGUAGES
+import it.tldl.app.ui.LicensesDialog
+import it.tldl.app.ui.aboutItems
 import it.tldl.app.ui.copyText
 import it.tldl.app.ui.EmptyHistory
 import it.tldl.app.ui.HistoryItemCard
