@@ -40,6 +40,15 @@ android {
             keyAlias = "androiddebugkey"
             keyPassword = "android"
         }
+        // The release key is not in the repository: without it the release build stays unsigned.
+        System.getenv("RELEASE_KEYSTORE")?.let { path ->
+            create("release") {
+                storeFile = file(path)
+                storePassword = System.getenv("RELEASE_KEYSTORE_PASSWORD")
+                keyAlias = "tldl"
+                keyPassword = storePassword
+            }
+        }
     }
 
     buildTypes {
@@ -48,6 +57,7 @@ android {
             ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
         }
         release {
+            signingConfig = signingConfigs.findByName("release")
             // 64-bit ARM phones only: the native libraries (sherpa-onnx, SQLCipher) ship once instead of three times.
             ndk { abiFilters += listOf("arm64-v8a") }
             isMinifyEnabled = true

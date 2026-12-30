@@ -112,9 +112,27 @@ Prima di distribuire una versione eseguire:
 ```
 
 La build locale e la CI producono intenzionalmente una release non firmata nella
-directory `app/build/outputs/apk/release/`. La firma di produzione deve essere
-fornita dalla pipeline di distribuzione o da Android Studio; la chiave debug non
-deve essere usata per artefatti distribuiti.
+directory `app/build/outputs/apk/release/`. La chiave debug non deve essere usata
+per artefatti distribuiti.
+
+### Pubblicare una versione
+
+**Una volta sola**, chi gestisce il progetto crea la chiave di firma, fuori dalla cartella del repository:
+
+```bash
+keytool -genkeypair -keystore tldl-release.jks -storetype PKCS12 -alias tldl -keyalg RSA -keysize 4096 -validity 10000
+base64 -w0 tldl-release.jks > tldl-release.txt   # su macOS: base64 -i tldl-release.jks -o tldl-release.txt
+```
+
+Poi, in *Settings > Secrets and variables > Actions*, aggiunge due segreti: `RELEASE_KEYSTORE_BASE64` (il contenuto di
+`tldl-release.txt`) e `RELEASE_KEYSTORE_PASSWORD`. File e password vanno conservati al sicuro in più copie: **senza,
+le app già installate non si possono più aggiornare**.
+
+**Per ogni versione:**
+
+1. Aumenta `versionCode` e `versionName` in `app/build.gradle.kts` e riscrivi `docs/release_notes.md`.
+2. Quando la CI di `main` è verde, crea il tag: `git tag v1.0.0 && git push origin v1.0.0`.
+3. `release.yml` compila e firma l'APK e prepara una release in **bozza**. Prova l'APK sul telefono, poi pubblicala da GitHub.
 
 ---
 
