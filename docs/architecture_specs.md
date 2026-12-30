@@ -16,7 +16,7 @@
 ## 2. Dettaglio Componenti e Flussi di Sistema
 
 ### 2.1. Pipeline Audio & Conversione (`AudioEngine`)
-1. **Ricezione File:** L'utente invia un file audio (es. `.opus` da WhatsApp, `.m4a` da Telegram, `.mp3`, `.wav`) all'app tramite `ACTION_SEND`, o più file insieme con `ACTION_SEND_MULTIPLE`. `SharedAudioImporter` li copia subito nella cache.
+1. **Ricezione File:** L'utente invia un file audio (es. `.opus` da WhatsApp, `.m4a` da Telegram, `.mp3`, `.wav`) all'app tramite `ACTION_SEND`, o più file insieme con `ACTION_SEND_MULTIPLE`. `SharedAudioImporter` li copia subito nella cache. `AudioCleanupWorker` elimina le copie rimaste dopo un'ora, anche ad app chiusa.
 2. **Estrazione e Parsing:** `MediaExtractor` analizza il contenitore e le tracce audio.
 3. **Decodifica Hardware (`MediaCodec`):** L'audio viene decodificato in streaming PCM raw.
 4. **Resampling & Downmixing:** I campioni audio vengono convertiti in **PCM 16-bit Mono @ 16000 Hz** (formato standard richiesto dai modelli STT).
@@ -89,7 +89,7 @@
 ## 2.7. Download dei modelli (`ModelDownloadWorker`)
 * **Un lavoro WorkManager per modello**, unico (`KEEP`): chiederlo di nuovo non fa ripartire un download in corso, e l'avanzamento si vede anche dopo aver riaperto l'app.
 * **Ripresa (#136):** ogni file si scarica in un `.tmp` e riprende con una richiesta HTTP `Range`. Compare con il suo nome solo quando è completo e la sua impronta SHA-256 è quella del catalogo; altrimenti si elimina. Se la rete o il server falliscono si riprova, fino a 6 tentativi con attese crescenti.
-* **Rete:** senza Wi-Fi l'app chiede conferma e mostra il peso del modello.
+* **Rete:** senza Wi-Fi l'app chiede conferma e mostra il peso del modello. Un download avviato con il Wi-Fi non passa ai dati mobili: aspetta che il Wi-Fi torni.
 * **Annullamento:** ferma il lavoro ed elimina i file parziali.
 
 ---

@@ -28,6 +28,16 @@ class ModelItemStateTest {
 
         assertTrue(state.isDownloading)
         assertTrue(state.isWaiting)
+        assertFalse(state.needsWifi)
+    }
+
+    @Test
+    fun `a download that lost the Wi-Fi says what it waits for`() {
+        val state = model.withDownload(modelDownload(WorkInfo.State.ENQUEUED, 0, null, needsWifi = true))
+
+        assertTrue(state.isWaiting)
+        assertTrue(state.needsWifi)
+        assertFalse(state.withDownload(modelDownload(WorkInfo.State.RUNNING, 5, null, needsWifi = true)).needsWifi)
     }
 
     @Test

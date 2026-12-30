@@ -173,9 +173,13 @@ class TranscriptionSession(
         }
 
         val job = synchronized(lock) {
-            request.audio = audio
-            if (request.cancelled) null
-            else scope.launch(start = CoroutineStart.LAZY) { transcribe(request, audio) }.also { request.job = it }
+            if (request.cancelled) {
+                audio.delete() // its screen may be gone already: nobody would release it
+                null
+            } else scope.launch(start = CoroutineStart.LAZY) { transcribe(request, audio) }.also {
+                request.audio = audio
+                request.job = it
+            }
         }
         if (job != null) {
             _current.value = request.id

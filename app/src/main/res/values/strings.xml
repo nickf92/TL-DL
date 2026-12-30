@@ -106,7 +106,7 @@
     <string name="history_reset_dialog_body">La cronologia salvata non si può più decifrare e verrà eliminata per sempre, insieme alla sua chiave. Le nuove trascrizioni verranno salvate in una cronologia cifrata nuova.</string>
     <string name="history_reset_dialog_confirm">Elimina e ricomincia</string>
     <string name="history_clear_dialog_title">Eliminare tutta la cronologia?</string>
-    <string name="history_clear_dialog_body">Tutte le trascrizioni salvate verranno eliminate. Non si può annullare.</string>
+    <string name="history_clear_dialog_body">Tutte le trascrizioni verranno eliminate, comprese quelle salvate e tenute da parte. Non si può annullare.</string>
     <string name="history_cleared">Cronologia eliminata</string>
 
     <!-- Impostazioni -->
@@ -150,6 +150,7 @@
     <string name="model_downloading">Download %1$d%%</string>
     <string name="model_download">Scarica %1$s</string>
     <string name="model_download_waiting">In attesa della connessione…</string>
+    <string name="model_download_waiting_wifi">In attesa del Wi-Fi…</string>
     <string name="model_download_cancel">Annulla il download di %1$s</string>
     <string name="model_download_failed">Download non riuscito. Riprova.</string>
     <string name="model_download_no_space">Spazio insufficiente sul telefono. Liberane un po\' e riprova.</string>

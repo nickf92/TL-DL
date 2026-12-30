@@ -22,6 +22,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
+/**
+ * Whether [level] asks for memory. UI_HIDDEN does not: it only says that the sheet was closed,
+ * often just to share the next voice message.
+ */
+internal fun isMemoryNeeded(level: Int): Boolean = level != ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN
+
 /** The [TranscriptionSession] of the app process, with the real pipeline and STT engine. */
 object TranscriptionSessions {
 
@@ -98,7 +104,9 @@ object TranscriptionSessions {
         }
         app.registerComponentCallbacks(object : ComponentCallbacks2 {
             // The system needs memory: free the cached model unless a transcription is using it.
-            override fun onTrimMemory(level: Int) = releaseEngineIfUnused()
+            override fun onTrimMemory(level: Int) {
+                if (isMemoryNeeded(level)) releaseEngineIfUnused()
+            }
             override fun onConfigurationChanged(newConfig: Configuration) {}
             @Deprecated("Deprecated in Java")
             override fun onLowMemory() = releaseEngineIfUnused()

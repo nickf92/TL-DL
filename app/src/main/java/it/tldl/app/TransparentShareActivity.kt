@@ -19,6 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import it.tldl.app.core.audio.AudioCleanupWorker
 import it.tldl.app.core.audio.SharedAudioImporter
 import it.tldl.app.core.service.ErrorReason
 import it.tldl.app.core.service.TranscriptionService
@@ -90,6 +91,7 @@ class TransparentShareActivity : ComponentActivity() {
             val source = sharingAppName()
             requestIds = audioUris.map { submit(it, source) }
             startTranscriptionService()
+            AudioCleanupWorker.schedule(this)
             ShareShortcuts.reportUsed(this)
         }
         selected = (savedInstanceState?.getInt(KEY_SELECTED) ?: 0).coerceIn(0, (requestIds.size - 1).coerceAtLeast(0))
