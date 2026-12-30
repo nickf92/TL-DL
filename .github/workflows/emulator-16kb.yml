@@ -1,6 +1,6 @@
 name: Prova con pagine da 16 KB
 
-# Slow, and only the native libraries can break it: it runs when they may have changed.
+# Slow, and only needed for the native libraries and the audio decoding: it runs when they may have changed.
 on:
   workflow_dispatch:
   pull_request:
@@ -8,6 +8,7 @@ on:
       - gradle/libs.versions.toml
       - app/build.gradle.kts
       - app/src/androidTest/**
+      - app/src/main/java/it/tldl/app/core/audio/**
       - .github/workflows/emulator-16kb.yml
 
 permissions:

@@ -96,8 +96,8 @@ Per eseguire tutti i test unitari locali via CLI:
 ### Prova su emulatore
 
 `app/src/androidTest/` contiene una prova completa su Android vero: scarica Whisper Base, trascrive un vocale e lo rilegge
-dalla cronologia cifrata. In CI la esegue `emulator-16kb.yml` su un emulatore con pagine da 16 KB, quando cambiano le
-dipendenze o la build. In locale, con un telefono o un emulatore collegato (cancella i dati dell'app di debug):
+dalla cronologia cifrata. Un altro test decodifica file WAV, AAC e Opus stereo a 48 kHz. In CI li esegue
+`emulator-16kb.yml` su un emulatore con pagine da 16 KB, quando cambiano le dipendenze, la build o la decodifica audio. In locale, con un telefono o un emulatore collegato (cancella i dati dell'app di debug):
 
 ```bash
 ./gradlew connectedDebugAndroidTest
