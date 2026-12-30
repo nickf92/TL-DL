@@ -138,6 +138,11 @@
     <string name="settings_section_cleaner">Pulizia del testo</string>
     <string name="settings_rules_cleaner">Regole integrate</string>
     <string name="settings_rules_cleaner_description">Leggere e immediate</string>
+    <string name="settings_section_about">Informazioni</string>
+    <string name="settings_version">Versione</string>
+    <string name="settings_source_code">Codice sorgente</string>
+    <string name="settings_licenses">Licenze</string>
+    <string name="settings_licenses_description">TL;DL, modelli e librerie</string>
     <string name="model_recommended">Consigliato</string>
     <string name="model_fits">Adatto al tuo telefono</string>
     <string name="model_too_heavy">Potrebbe richiedere troppa memoria per questo telefono</string>

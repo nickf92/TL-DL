@@ -413,6 +413,9 @@ fun SettingsScreen(
         )
     }
 
+    var isLicensesDialogOpen by remember { mutableStateOf(false) }
+    if (isLicensesDialogOpen) LicensesDialog(onDismiss = { isLicensesDialogOpen = false })
+
     // The order of the sections depends on it: nothing to show until it is known, a moment later.
     val hasModel = viewModel.hasActiveSTTModel.collectAsState().value ?: return
     // Decided on arrival: the sections do not move while a model downloads.
@@ -564,6 +567,8 @@ fun SettingsScreen(
                     )
                 }
             }
+
+            aboutItems(onLicensesClick = { isLicensesDialogOpen = true })
         }
     }
 }
