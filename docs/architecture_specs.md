@@ -88,7 +88,7 @@
 
 ## 2.7. Download dei modelli (`ModelDownloadWorker`)
 * **Un lavoro WorkManager per modello**, unico (`KEEP`): chiederlo di nuovo non fa ripartire un download in corso, e l'avanzamento si vede anche dopo aver riaperto l'app.
-* **Ripresa (#136):** ogni file si scarica in un `.tmp` e riprende con una richiesta HTTP `Range`. Compare con il suo nome solo quando è completo. Se la rete o il server falliscono si riprova, fino a 6 tentativi con attese crescenti.
+* **Ripresa (#136):** ogni file si scarica in un `.tmp` e riprende con una richiesta HTTP `Range`. Compare con il suo nome solo quando è completo e la sua impronta SHA-256 è quella del catalogo; altrimenti si elimina. Se la rete o il server falliscono si riprova, fino a 6 tentativi con attese crescenti.
 * **Rete:** senza Wi-Fi l'app chiede conferma e mostra il peso del modello.
 * **Annullamento:** ferma il lavoro ed elimina i file parziali.
 

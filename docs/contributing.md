@@ -78,7 +78,7 @@ I test seguono gli stessi package del codice. I principali:
 - **`MediaCodecAudioDecoderTest.kt`**: Test di estrazione e conversione PCM mono @ 16kHz.
 - **`RamCalculatorTest.kt`**: Verifica quale modello viene scelto e quali sono adatti al telefono.
 - **`TranscriptionPipelineTest.kt`**: Verifica il percorso dall'audio al testo, con un motore finto.
-- **`FileDownloadTest.kt`**: Verifica download, ripresa ed errori con un server locale.
+- **`FileDownloadTest.kt`**: Verifica download, ripresa, controllo del contenuto ed errori con un server locale.
 - **`TranscriptionSessionTest.kt`**: Verifica coda, annullamento, nuovo tentativo e vita dell'audio.
 - **`TranscriptionServiceTest.kt`**: Test del ciclo di vita del Foreground Service e notifica.
 - **`HistoryRepositoryTest.kt`**: Verifica del salvataggio opt-in su Room DB cifrato.
