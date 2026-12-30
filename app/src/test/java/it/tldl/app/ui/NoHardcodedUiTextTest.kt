@@ -5,9 +5,8 @@ import org.junit.Test
 import java.io.File
 
 /**
- * The screens take their texts from res/values/strings.xml: no text written straight into
- * a composable or an activity. Texts built from data (dates, durations, model names) and the
- * service's notification texts stay in Kotlin, where the unit tests check them.
+ * The app takes its texts from res/values/strings.xml: none written in the code of the screens,
+ * the notifications or the share menu. Names and descriptions of the models are in the catalog.
  */
 class NoHardcodedUiTextTest {
 
@@ -18,25 +17,24 @@ class NoHardcodedUiTextTest {
         "ui/HistoryHome.kt",
         "ui/SettingsParts.kt",
         "ui/Wordmark.kt",
+        "ui/ShareBatch.kt",
+        "core/service/NotificationContent.kt",
+        "core/service/TranscriptionService.kt",
+        "ShareShortcuts.kt",
     ).map { File("src/main/java/it/tldl/app/$it") }
 
-    /**
-     * A UI call given a string literal that starts with a capital letter, e.g. Text("Copia").
-     * Animation labels ("contentStateTransition") start lowercase and are not shown.
-     */
-    private val literalText = Regex(
-        """(Text|Image|showSnackbar|SettingsSection|setTitle|setPositiveButton|setNegativeButton|createChooser)\(\s*(\w+\s*,\s*)?"\p{Lu}""" +
-            """|(contentDescription|title|label|description|placeholder|message|actionLabel|onClickLabel)\s*=\s*"\p{Lu}""" +
-            """|Toast\.makeText\([^,]+,\s*"\p{Lu}"""
-    )
+    /** A string that starts like a sentence, e.g. "Copia" or "Vocale da $app". */
+    private val literalText = Regex(""""\p{Lu}\p{Ll}""")
+    /** Not shown to the user: comments, log lines and the names of the messaging apps. */
+    private val notShown = Regex("""^\s*(\*|//|/\*)|\bLog\.|^\s*"[a-z.0-9]+" to "|@Deprecated""")
 
     @Test
     fun `screens have no text written in the code`() {
         val found = sources.flatMap { file ->
             assertTrue("Missing ${file.path}", file.exists())
             // The previews at the end of a file may use sample data.
-            file.readLines().takeWhile { !it.trimStart().startsWith("@Preview") }.mapIndexedNotNull { index, line ->
-                if (literalText.containsMatchIn(line)) "${file.name}:${index + 1}: ${line.trim()}" else null
+            file.readLines().takeWhile { !it.trimStart().startsWith("@Preview") && "PREVIEW_" !in it }.mapIndexedNotNull { index, line ->
+                if (literalText.containsMatchIn(line) && !notShown.containsMatchIn(line)) "${file.name}:${index + 1}: ${line.trim()}" else null
             }
         }
         assertTrue("Texts to move to strings.xml:\n" + found.joinToString("\n"), found.isEmpty())

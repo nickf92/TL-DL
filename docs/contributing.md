@@ -62,7 +62,7 @@ it.tldl.app/
 3. **Single-Model RAM Constraint:**
    - Un solo modello STT caricato in memoria nativa C++/JNI alla volta.
    - È obbligatorio chiamare `release()` sul motore precedente prima di caricare un nuovo modello per prevenire Out-Of-Memory (OOM).
-4. **Testi dell'interfaccia in `res/values/strings.xml`:** niente testi scritti nei composable o nelle activity; lo controlla `NoHardcodedUiTextTest`. Fanno eccezione i testi costruiti dai dati e quelli del servizio (`NotificationContent.kt`).
+4. **Testi dell'interfaccia in `res/values/strings.xml`:** niente testi scritti nel codice, notifiche ed errori compresi; lo controlla `NoHardcodedUiTextTest`. Le funzioni che compongono un testo ricevono le `Resources`. Fanno eccezione nomi e descrizioni dei modelli, che stanno nel catalogo.
 
 ---
 

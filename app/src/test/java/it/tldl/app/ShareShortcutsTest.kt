@@ -30,6 +30,7 @@ class ShareShortcutsTest {
         assertEquals(1, shortcuts.size)
         val shortcut = shortcuts.single()
         assertEquals(ShareShortcuts.SHORTCUT_ID, shortcut.id)
+        assertEquals("Trascrivi", shortcut.shortLabel)
         assertEquals(setOf(ShareShortcuts.CATEGORY), shortcut.categories)
     }
 

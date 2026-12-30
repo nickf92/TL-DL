@@ -1,10 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   Tutti i testi dell'interfaccia. Maiuscola solo all'inizio della frase, come si scrive in italiano,
-  e niente termini tecnici. Restano nel codice, dove i test unitari li controllano: date, durate
-  e nomi dei modelli (HistoryHome.kt, SettingsParts.kt, TranscriptionBottomSheet.kt) e i testi
-  del servizio e delle sue notifiche (NotificationContent.kt), perché i test Robolectric del
-  servizio girano senza le risorse dell'app.
+  e niente termini tecnici. Nomi e descrizioni dei modelli stanno nel catalogo
+  (assets/bundled_manifest.json).
 -->
 <resources>
     <string name="app_name">TL;DL</string>
@@ -27,6 +25,8 @@
     <string name="share_transcription">Condividi la trascrizione</string>
 
     <!-- Foglio di trascrizione -->
+    <string name="voice_message">Vocale</string>
+    <string name="voice_message_from">Vocale da %1$s</string>
     <string name="sheet_waiting">In attesa…</string>
     <string name="sheet_preparing">Preparo l\'audio…</string>
     <string name="sheet_transcribing">Trascrivo…</string>
@@ -34,6 +34,13 @@
     <string name="action_enable_notifications">Attiva</string>
     <string name="batch_previous">Vocale precedente</string>
     <string name="batch_next">Vocale successivo</string>
+    <string name="batch_position">Vocale %1$d di %2$d</string>
+    <plurals name="batch_done">
+        <item quantity="one">%1$d completato</item>
+        <item quantity="other">%1$d completati</item>
+    </plurals>
+    <string name="batch_running">%1$d in corso</string>
+    <string name="batch_queued">%1$d in coda</string>
     <string name="batch_cancel_all">Annulla tutti</string>
     <string name="sheet_percent">%1$d%%</string>
     <string name="sheet_no_speech_title">Nessun parlato riconosciuto</string>
@@ -42,6 +49,10 @@
     <string name="sheet_no_model_title">Serve un modello vocale</string>
     <string name="sheet_no_model_body">TL;DL trascrive sul telefono, senza internet. Scarica un modello una volta sola, poi torna qui: il vocale verrà trascritto.</string>
     <string name="sheet_failed_title">Trascrizione non riuscita</string>
+    <string name="error_audio_unreadable">Impossibile leggere il vocale. Prova a condividerlo di nuovo.</string>
+    <string name="error_audio_unsupported">Il telefono non riesce a leggere questo file audio.</string>
+    <string name="error_no_model">Nessun modello scaricato. Apri l\'app per scaricare un modello.</string>
+    <string name="error_transcription">Qualcosa non ha funzionato durante la trascrizione.</string>
     <string name="sheet_cancelled_title">Trascrizione annullata</string>
     <string name="sheet_no_audio">Nessun vocale ricevuto</string>
     <string name="sheet_expired">Questa trascrizione non è più disponibile</string>
@@ -49,6 +60,16 @@
     <string name="player_pause">Metti in pausa</string>
     <string name="player_position">Posizione nel vocale</string>
     <string name="player_time">%1$s / %2$s</string>
+    <string name="player_position_state">%1$s di %2$s</string>
+    <plurals name="duration_seconds">
+        <item quantity="one">%1$d secondo</item>
+        <item quantity="other">%1$d secondi</item>
+    </plurals>
+    <plurals name="duration_minutes">
+        <item quantity="one">%1$d minuto</item>
+        <item quantity="other">%1$d minuti</item>
+    </plurals>
+    <string name="duration_minutes_seconds">%1$s e %2$s</string>
     <string name="player_error">Impossibile riprodurre il vocale</string>
 
     <!-- Home e cronologia -->
@@ -59,6 +80,12 @@
     <string name="search_clear">Cancella la ricerca</string>
     <string name="search_no_results">Nessun risultato per «%1$s»</string>
     <string name="history_item_meta">%1$s · %2$s</string>
+    <string name="date_today">Oggi %1$s</string>
+    <string name="date_yesterday">Ieri %1$s</string>
+    <plurals name="word_count">
+        <item quantity="one">%1$d parola</item>
+        <item quantity="other">%1$d parole</item>
+    </plurals>
     <string name="history_copy">Copia il testo</string>
     <string name="history_no_speech">Nessun parlato riconosciuto</string>
     <string name="history_deleted">Trascrizione eliminata</string>
@@ -86,6 +113,12 @@
     <string name="settings_title">Impostazioni</string>
     <string name="settings_section_transcription">Trascrizione</string>
     <string name="settings_language">Lingua dei vocali</string>
+    <string name="language_auto">Rilevamento automatico</string>
+    <string name="language_italian">Italiano</string>
+    <string name="language_english">Inglese</string>
+    <string name="language_spanish">Spagnolo</string>
+    <string name="language_french">Francese</string>
+    <string name="language_german">Tedesco</string>
     <string name="settings_cleaner">Pulizia automatica del testo</string>
     <string name="settings_cleaner_description">Toglie gli intercalari (ehm, mmm) e sistema spazi e maiuscole. Solo per l\'italiano.</string>
     <string name="settings_cleaner_italian_only">Disponibile solo se la lingua dei vocali è Italiano.</string>
@@ -106,6 +139,8 @@
     <string name="settings_rules_cleaner">Regole integrate</string>
     <string name="settings_rules_cleaner_description">Leggere e immediate</string>
     <string name="model_recommended">Consigliato</string>
+    <string name="model_fits">Adatto al tuo telefono</string>
+    <string name="model_too_heavy">Potrebbe richiedere troppa memoria per questo telefono</string>
     <string name="model_in_use">In uso</string>
     <string name="model_downloading">Download %1$d%%</string>
     <string name="model_download">Scarica %1$s</string>
@@ -133,7 +168,16 @@
     <string name="crash_title">L\'app si è chiusa per un errore</string>
     <string name="crash_copied">Errore copiato</string>
 
+    <!-- Menu Condividi -->
+    <string name="shortcut_transcribe">Trascrivi</string>
+
     <!-- Notifiche -->
+    <string name="channel_transcription">Trascrizioni</string>
+    <string name="channel_transcription_description">Avanzamento e risultato delle trascrizioni dei vocali</string>
+    <string name="transcription_in_progress_title">Trascrizione in corso</string>
+    <string name="transcription_done_title">Trascrizione completata</string>
+    <string name="transcription_timed_out">Interrotta: ci voleva troppo tempo</string>
+    <string name="action_open">Apri</string>
     <string name="channel_download">Download dei modelli</string>
     <string name="channel_download_description">Avanzamento del download dei modelli vocali</string>
     <string name="download_in_progress_title">Download del modello</string>

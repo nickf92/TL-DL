@@ -96,7 +96,7 @@ class TransparentShareActivity : ComponentActivity() {
 
         val noRequest: StateFlow<TranscriptionState> = MutableStateFlow(
             TranscriptionState.Error(
-                getString(if (lost) R.string.sheet_expired else R.string.sheet_no_audio),
+                if (lost) R.string.sheet_expired else R.string.sheet_no_audio,
                 ErrorReason.UNREADABLE_AUDIO
             )
         )
@@ -162,7 +162,7 @@ class TransparentShareActivity : ComponentActivity() {
                 }
 
                 TranscriptionBottomSheet(
-                    title = sheetTitle(requestId?.let { id -> session.sourceOf(id) }),
+                    title = sheetTitle(resources, requestId?.let { id -> session.sourceOf(id) }),
                     uiState = sheetUiState(state),
                     snackbarHostState = snackbarHostState,
                     playback = SheetPlayback(
@@ -231,10 +231,10 @@ class TransparentShareActivity : ComponentActivity() {
                         // With other voice messages still running, stay to show them.
                         if (unfinished(requestIds, ::stateOf).isEmpty()) finish()
                     },
-                    batch = batchLabel(selected, requestIds.size)?.let { label ->
+                    batch = batchLabel(resources, selected, requestIds.size)?.let { label ->
                         SheetBatch(
                             label = label,
-                            summary = batchSummary(batchStates),
+                            summary = batchSummary(resources, batchStates),
                             onPreviousClick = if (selected > 0) ({ selected -= 1 }) else null,
                             onNextClick = if (selected < requestIds.size - 1) ({ selected += 1 }) else null,
                             onCancelAllClick = {

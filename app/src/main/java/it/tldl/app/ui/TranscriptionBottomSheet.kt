@@ -1,5 +1,6 @@
 package it.tldl.app.ui
 
+import android.content.res.Resources
 import it.tldl.app.R
 import androidx.compose.ui.res.stringResource
 import androidx.compose.animation.*
@@ -37,6 +38,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -307,7 +309,7 @@ fun TranscriptionSheetContent(
                     is SheetUiState.Failed -> MessageScreen(
                         icon = Icons.Default.ErrorOutline,
                         title = stringResource(R.string.sheet_failed_title),
-                        body = state.message,
+                        body = stringResource(state.message),
                         playback = playback,
                         onPlayAudioClick = onPlayAudioClick,
                         onSeekAudio = onSeekAudio,
@@ -546,6 +548,7 @@ private fun PlayerRow(
         Spacer(Modifier.width(8.dp))
         // While dragging, the thumb follows the finger; the audio moves on release.
         var dragFraction by remember { mutableStateOf<Float?>(null) }
+        val resources = LocalResources.current
         val positionLabel = stringResource(R.string.player_position)
         val shownFraction = dragFraction ?: playbackFraction(playback.positionMs, playback.durationMs)
         Slider(
@@ -561,6 +564,7 @@ private fun PlayerRow(
                 .semantics {
                     contentDescription = positionLabel
                     stateDescription = playbackStateDescription(
+                        resources,
                         dragFraction?.let { seekPositionMs(it, playback.durationMs) } ?: playback.positionMs,
                         playback.durationMs
                     )
@@ -577,8 +581,9 @@ private fun PlayerRow(
 }
 
 /** The sheet's title: the app that shared the audio, when known. */
-internal fun sheetTitle(sourceApp: String?): String =
-    sourceApp?.takeIf { it.isNotBlank() }?.let { "Vocale da $it" } ?: "Vocale"
+internal fun sheetTitle(resources: Resources, sourceApp: String?): String =
+    sourceApp?.takeIf { it.isNotBlank() }?.let { resources.getString(R.string.voice_message_from, it) }
+        ?: resources.getString(R.string.voice_message)
 
 /** Share of the audio already played, in 0..1. */
 internal fun playbackFraction(positionMs: Long, durationMs: Long): Float =
@@ -595,19 +600,21 @@ internal fun formatPlaybackTime(ms: Long): String {
 }
 
 /** A length read aloud: "47 secondi", "1 minuto e 5 secondi". */
-internal fun spokenDuration(ms: Long): String {
-    val totalSeconds = ms.coerceAtLeast(0) / 1000
+internal fun spokenDuration(resources: Resources, ms: Long): String {
+    val totalSeconds = (ms.coerceAtLeast(0) / 1000).toInt()
     val minutes = totalSeconds / 60
     val seconds = totalSeconds % 60
-    val secondsText = if (seconds == 1L) "1 secondo" else "$seconds secondi"
-    if (minutes == 0L) return secondsText
-    val minutesText = if (minutes == 1L) "1 minuto" else "$minutes minuti"
-    return if (seconds == 0L) minutesText else "$minutesText e $secondsText"
+    val secondsText = resources.getQuantityString(R.plurals.duration_seconds, seconds, seconds)
+    if (minutes == 0) return secondsText
+    val minutesText = resources.getQuantityString(R.plurals.duration_minutes, minutes, minutes)
+    return if (seconds == 0) minutesText else resources.getString(R.string.duration_minutes_seconds, minutesText, secondsText)
 }
 
 /** What a screen reader says for the playback slider: "12 secondi di 47 secondi". */
-internal fun playbackStateDescription(positionMs: Long, durationMs: Long): String =
-    "${spokenDuration(positionMs)} di ${spokenDuration(durationMs)}"
+internal fun playbackStateDescription(resources: Resources, positionMs: Long, durationMs: Long): String =
+    resources.getString(
+        R.string.player_position_state, spokenDuration(resources, positionMs), spokenDuration(resources, durationMs)
+    )
 
 private const val PREVIEW_TEXT =
     "Ciao! Domani alle sei non riesco a passare a prendere i bambini, ho una riunione che si allunga. Riesci ad andare tu?"
@@ -618,7 +625,7 @@ private fun SheetPreview(uiState: SheetUiState, playback: SheetPlayback = PREVIE
     TLDLTheme(dynamicColor = false) {
         Surface {
             TranscriptionSheetContent(
-                title = sheetTitle("WhatsApp"),
+                title = sheetTitle(LocalResources.current, "WhatsApp"),
                 uiState = uiState,
                 playback = playback,
                 onCopyClick = {}, onShareClick = {}, onClose = {}, onCancelClick = {},
@@ -636,4 +643,4 @@ private fun SheetPreview(uiState: SheetUiState, playback: SheetPlayback = PREVIE
 @Preview(name = "Nessun parlato") @Composable private fun NoSpeechPreview() = SheetPreview(SheetUiState.NoSpeech)
 @Preview(name = "Nessun modello") @Composable private fun NoModelPreview() = SheetPreview(SheetUiState.NoModel)
 @Preview(name = "Errore") @Composable private fun FailedPreview() =
-    SheetPreview(SheetUiState.Failed("Qualcosa non ha funzionato durante la trascrizione.", canRetry = true))
+    SheetPreview(SheetUiState.Failed(R.string.error_transcription, canRetry = true))

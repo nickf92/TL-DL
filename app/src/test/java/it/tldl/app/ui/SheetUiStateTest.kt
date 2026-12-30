@@ -1,5 +1,6 @@
 package it.tldl.app.ui
 
+import it.tldl.app.R
 import it.tldl.app.core.service.ErrorReason
 import it.tldl.app.core.service.TranscriptionState
 import org.junit.Assert.assertEquals
@@ -41,26 +42,22 @@ class SheetUiStateTest {
     }
 
     @Test
-    fun `every missing model error leads to the model choice`() {
+    fun `a missing model leads to the model choice`() {
         assertEquals(
             SheetUiState.NoModel,
-            sheetUiState(TranscriptionState.Error("Nessun modello scaricato. Apri l'app.", ErrorReason.NO_MODEL))
-        )
-        assertEquals(
-            SheetUiState.NoModel,
-            sheetUiState(TranscriptionState.Error("Modello Whisper Small non scaricato.", ErrorReason.NO_MODEL))
+            sheetUiState(TranscriptionState.Error(R.string.error_no_model, ErrorReason.NO_MODEL))
         )
     }
 
     @Test
     fun `other errors show their message, not as a transcription`() {
         assertEquals(
-            SheetUiState.Failed("Impossibile leggere il vocale", canRetry = false),
-            sheetUiState(TranscriptionState.Error("Impossibile leggere il vocale", ErrorReason.UNREADABLE_AUDIO))
+            SheetUiState.Failed(R.string.error_audio_unreadable, canRetry = false),
+            sheetUiState(TranscriptionState.Error(R.string.error_audio_unreadable, ErrorReason.UNREADABLE_AUDIO))
         )
         assertEquals(
-            SheetUiState.Failed("Qualcosa non ha funzionato", canRetry = true),
-            sheetUiState(TranscriptionState.Error("Qualcosa non ha funzionato"))
+            SheetUiState.Failed(R.string.error_transcription, canRetry = true),
+            sheetUiState(TranscriptionState.Error(R.string.error_transcription))
         )
     }
 
@@ -77,7 +74,7 @@ class SheetUiStateTest {
         assertTrue(SheetUiState.Done("x").isFinal)
         assertTrue(SheetUiState.NoSpeech.isFinal)
         assertTrue(SheetUiState.NoModel.isFinal)
-        assertTrue(SheetUiState.Failed("x").isFinal)
+        assertTrue(SheetUiState.Failed(R.string.error_transcription).isFinal)
         assertTrue(SheetUiState.Cancelled.isFinal)
     }
 }

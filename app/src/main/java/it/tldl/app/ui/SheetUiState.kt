@@ -1,5 +1,6 @@
 package it.tldl.app.ui
 
+import androidx.annotation.StringRes
 import it.tldl.app.core.service.ErrorReason
 import it.tldl.app.core.service.TranscriptionState
 
@@ -23,7 +24,7 @@ sealed interface SheetUiState {
     data object NoModel : SheetUiState
 
     /** [canRetry]: the same audio may work at another attempt. */
-    data class Failed(val message: String, val canRetry: Boolean = false) : SheetUiState
+    data class Failed(@StringRes val message: Int, val canRetry: Boolean = false) : SheetUiState
 
     data object Cancelled : SheetUiState
 

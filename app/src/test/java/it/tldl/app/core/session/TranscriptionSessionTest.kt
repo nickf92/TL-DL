@@ -1,11 +1,9 @@
 package it.tldl.app.core.session
 
+import it.tldl.app.R
 import it.tldl.app.core.service.ErrorReason
 import it.tldl.app.core.service.MissingModelException
 import it.tldl.app.core.audio.UnsupportedAudioException
-import it.tldl.app.core.service.TEXT_AUDIO_UNREADABLE
-import it.tldl.app.core.service.TEXT_AUDIO_UNSUPPORTED
-import it.tldl.app.core.service.TEXT_FAILED
 import it.tldl.app.core.service.TranscriptionState
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -189,7 +187,7 @@ class TranscriptionSessionTest {
         val next = session.submit { audio("b") }
         advanceUntilIdle()
 
-        assertEquals(TranscriptionState.Error(TEXT_AUDIO_UNREADABLE, ErrorReason.UNREADABLE_AUDIO), session.observe(broken)!!.value)
+        assertEquals(TranscriptionState.Error(R.string.error_audio_unreadable, ErrorReason.UNREADABLE_AUDIO), session.observe(broken)!!.value)
         assertNull(session.audioOf(broken))
         assertTrue(session.observe(next)!!.value is TranscriptionState.Success)
     }
@@ -203,7 +201,7 @@ class TranscriptionSessionTest {
         val id = session.submit { audio("a") }
         advanceUntilIdle()
 
-        assertEquals(TranscriptionState.Error(TEXT_FAILED), session.observe(id)!!.value)
+        assertEquals(TranscriptionState.Error(R.string.error_transcription), session.observe(id)!!.value)
         assertFalse(session.busy.value)
     }
 
@@ -217,7 +215,7 @@ class TranscriptionSessionTest {
         advanceUntilIdle()
 
         assertEquals(
-            TranscriptionState.Error("Nessun modello scaricato", ErrorReason.NO_MODEL),
+            TranscriptionState.Error(R.string.error_no_model, ErrorReason.NO_MODEL),
             session.observe(id)!!.value
         )
     }
@@ -309,7 +307,7 @@ class TranscriptionSessionTest {
         advanceUntilIdle()
 
         assertEquals(
-            TranscriptionState.Error(TEXT_AUDIO_UNSUPPORTED, ErrorReason.UNREADABLE_AUDIO),
+            TranscriptionState.Error(R.string.error_audio_unsupported, ErrorReason.UNREADABLE_AUDIO),
             session.observe(id)!!.value
         )
     }

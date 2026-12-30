@@ -1,5 +1,7 @@
 package it.tldl.app.core.service
 
+import androidx.annotation.StringRes
+
 sealed class TranscriptionState {
     object Idle : TranscriptionState()
     /** Waiting for its audio to be copied, or for the transcription before it to end. */
@@ -7,8 +9,8 @@ sealed class TranscriptionState {
     object Decoding : TranscriptionState()
     data class Transcribing(val progress: Int, val partialText: String) : TranscriptionState()
     data class Success(val text: String) : TranscriptionState()
-    /** [reason] lets a screen offer the way out, such as choosing a model. */
-    data class Error(val message: String, val reason: ErrorReason = ErrorReason.OTHER) : TranscriptionState()
+    /** [message]: the text for the user, the technical cause is in the log. [reason] lets a screen offer the way out, such as choosing a model. */
+    data class Error(@StringRes val message: Int, val reason: ErrorReason = ErrorReason.OTHER) : TranscriptionState()
     object Cancelled : TranscriptionState()
 
     /** No further state follows. */

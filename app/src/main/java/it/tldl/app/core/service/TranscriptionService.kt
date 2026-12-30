@@ -12,6 +12,7 @@ import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.os.bundleOf
+import it.tldl.app.R
 import it.tldl.app.core.session.TranscriptionSession
 import it.tldl.app.core.session.TranscriptionSessions
 import kotlinx.coroutines.CoroutineScope
@@ -85,7 +86,10 @@ class TranscriptionService : Service() {
         when (intent?.action) {
             ACTION_START -> {
                 // Every startForegroundService needs its startForeground, even if work is already running.
-                enterForeground(buildNotification(NotificationContent(TITLE_IN_PROGRESS, TEXT_WAITING), 0))
+                val waiting = NotificationContent(
+                    getString(R.string.transcription_in_progress_title), getString(R.string.sheet_waiting)
+                )
+                enterForeground(buildNotification(waiting, 0))
                 if (watchJob?.isActive != true) watchJob = serviceScope.launch { watchSession() }
             }
             ACTION_CANCEL -> {
@@ -118,7 +122,7 @@ class TranscriptionService : Service() {
     }
 
     private fun showProgress(state: TranscriptionState) {
-        val content = progressContent(state) ?: return
+        val content = progressContent(resources, state) ?: return
         updateNotification(content, (state as? TranscriptionState.Transcribing)?.progress ?: 0)
     }
 
@@ -126,7 +130,7 @@ class TranscriptionService : Service() {
     private fun finishForeground() {
         val id = notifiedRequestId
         // Already read in the sheet: nothing to notify.
-        val result = id?.takeUnless { session.wasSeen(it) }?.let { resultContent(session.observe(it)?.value, session.sourceOf(it)) }
+        val result = id?.takeUnless { session.wasSeen(it) }?.let { resultContent(resources, session.observe(it)?.value, session.sourceOf(it)) }
         if (result != null) {
             updateNotification(result, 100, isFinished = true)
             ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_DETACH)
@@ -151,7 +155,7 @@ class TranscriptionService : Service() {
     override fun onTimeout(startId: Int, fgsType: Int) {
         session.current.value?.let { session.cancel(it) }
         updateNotification(
-            NotificationContent(TITLE_FAILED, TEXT_TIMED_OUT), 0, isFinished = true
+            NotificationContent(getString(R.string.sheet_failed_title), getString(R.string.transcription_timed_out)), 0, isFinished = true
         )
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_DETACH)
         stopSelf()
@@ -174,10 +178,10 @@ class TranscriptionService : Service() {
             try {
                 val channel = NotificationChannel(
                     CHANNEL_ID,
-                    CHANNEL_NAME,
+                    getString(R.string.channel_transcription),
                     NotificationManager.IMPORTANCE_LOW
                 ).apply {
-                    description = CHANNEL_DESCRIPTION
+                    description = getString(R.string.channel_transcription_description)
                 }
                 val manager = getSystemService(NotificationManager::class.java)
                 manager?.createNotificationChannel(channel)
@@ -226,10 +230,11 @@ class TranscriptionService : Service() {
             builder.setProgress(100, progress, isIndeterminate)
             builder.addAction(
                 android.R.drawable.ic_menu_close_clear_cancel,
-                ACTION_LABEL_CANCEL,
+                getString(R.string.action_cancel),
                 cancelPendingIntent
             )
         } else {
+            val failedTitle = getString(R.string.sheet_failed_title)
             builder.setProgress(0, 0, false)
             if (content.expandable) {
                 builder.setStyle(NotificationCompat.BigTextStyle().bigText(content.text))
@@ -239,12 +244,12 @@ class TranscriptionService : Service() {
             builder.setPublicVersion(
                 NotificationCompat.Builder(this, CHANNEL_ID)
                     .setSmallIcon(it.tldl.app.R.drawable.ic_stat_tldl)
-                    .setContentTitle(if (content.title == TITLE_FAILED) TITLE_FAILED else TITLE_DONE)
+                    .setContentTitle(if (content.title == failedTitle) failedTitle else getString(R.string.transcription_done_title))
                     .build()
             )
             builder.addAction(
                 android.R.drawable.ic_menu_view,
-                ACTION_LABEL_OPEN,
+                getString(R.string.action_open),
                 pendingIntent
             )
         }

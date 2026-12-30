@@ -1,5 +1,6 @@
 package it.tldl.app.ui
 
+import it.tldl.app.R
 import it.tldl.app.core.stt.ModelInfo
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -26,7 +27,7 @@ class SettingsPartsTest {
 
     @Test
     fun `model fit is said in words`() {
-        assertEquals("Adatto al tuo telefono", modelFit(true))
-        assertEquals("Potrebbe richiedere troppa memoria per questo telefono", modelFit(false))
+        assertEquals(R.string.model_fits, modelFit(true))
+        assertEquals(R.string.model_too_heavy, modelFit(false))
     }
 }

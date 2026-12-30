@@ -1,5 +1,6 @@
 package it.tldl.app.core.stt
 
+import it.tldl.app.R
 import android.content.Context
 import java.io.File
 
@@ -99,12 +100,12 @@ class ModelManager(private val context: Context) {
 
 const val DEFAULT_TRANSCRIPTION_LANGUAGE = "it"
 
-/** Languages offered in the settings: Whisper code to display name. */
+/** Languages offered in the settings: Whisper code to display name (a string resource). */
 val TRANSCRIPTION_LANGUAGES = listOf(
-    "" to "Rilevamento automatico",
-    "it" to "Italiano",
-    "en" to "Inglese",
-    "es" to "Spagnolo",
-    "fr" to "Francese",
-    "de" to "Tedesco"
+    "" to R.string.language_auto,
+    "it" to R.string.language_italian,
+    "en" to R.string.language_english,
+    "es" to R.string.language_spanish,
+    "fr" to R.string.language_french,
+    "de" to R.string.language_german
 )
