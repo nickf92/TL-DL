@@ -1,7 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.TLDL" parent="android:Theme.Material.NoActionBar">
-        <item name="android:windowBackground">@android:color/black</item>
+    <!-- What shows before the first frame: same background as TLDLTheme. The dark one is in values-night. -->
+    <style name="Theme.TLDL" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/window_background</item>
+        <item name="android:statusBarColor">@color/window_background</item>
+        <item name="android:windowLightStatusBar">true</item>
         <item name="android:windowAnimationStyle">@style/Animation.TLDL.SlideUp</item>
     </style>
 
@@ -16,7 +19,7 @@
         <item name="android:taskCloseExitAnimation">@anim/slide_out_top</item>
     </style>
 
-    <style name="Theme.TLDL.Transparent" parent="Theme.TLDL">
+    <style name="Theme.TLDL.Transparent" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowIsTranslucent">true</item>
         <item name="android:windowBackground">@android:color/transparent</item>
         <item name="android:windowContentOverlay">@null</item>
