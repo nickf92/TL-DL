@@ -99,7 +99,7 @@
     <string name="history_key_lost_title">Cronologia salvata non leggibile</string>
     <string name="history_key_lost_body">La chiave che protegge la cronologia non c\'è più, per esempio dopo un ripristino o un trasferimento su un altro telefono. Le trascrizioni salvate non si possono decifrare. Finché non decidi, non viene cancellato nulla.</string>
     <string name="history_unavailable_title">Cronologia non disponibile</string>
-    <string name="history_unavailable_body">Il sistema di chiavi del telefono non risponde in questo momento. Le trascrizioni salvate sono al sicuro: riprova tra poco. Quelle nuove restano solo in memoria finché la cronologia non torna disponibile.</string>
+    <string name="history_unavailable_body">La cronologia salvata non si può leggere o aggiornare in questo momento: riprova tra poco. Le trascrizioni nuove restano solo in memoria finché la cronologia non torna disponibile.</string>
     <string name="history_reset">Ricomincia da zero</string>
     <string name="history_empty_title">Ancora nessuna trascrizione</string>
     <string name="history_reset_dialog_title">Ricominciare da zero?</string>
@@ -125,6 +125,8 @@
     <string name="settings_section_privacy">Privacy</string>
     <string name="settings_history">Salva la cronologia</string>
     <string name="settings_history_description">Le trascrizioni restano solo su questo telefono, cifrate.</string>
+    <string name="settings_notification_text">Testo nelle notifiche</string>
+    <string name="settings_notification_text_description">Mostra la trascrizione nella notifica. Se è spento, la notifica dice solo che il testo è pronto.</string>
     <string name="settings_section_appearance">Aspetto</string>
     <string name="settings_theme">Tema</string>
     <string name="settings_theme_system">Sistema</string>
@@ -182,6 +184,7 @@
     <string name="channel_transcription_description">Avanzamento e risultato delle trascrizioni dei vocali</string>
     <string name="transcription_in_progress_title">Trascrizione in corso</string>
     <string name="transcription_done_title">Trascrizione completata</string>
+    <string name="transcription_done_hidden_text">Tocca per leggere il testo</string>
     <string name="transcription_timed_out">Interrotta: ci voleva troppo tempo</string>
     <string name="action_open">Apri</string>
     <string name="channel_download">Download dei modelli</string>

@@ -130,7 +130,9 @@ class TranscriptionService : Service() {
     private fun finishForeground() {
         val id = notifiedRequestId
         // Already read in the sheet: nothing to notify.
-        val result = id?.takeUnless { session.wasSeen(it) }?.let { resultContent(resources, session.observe(it)?.value, session.sourceOf(it)) }
+        val result = id?.takeUnless { session.wasSeen(it) }?.let {
+            resultContent(resources, session.observe(it)?.value, session.sourceOf(it), NotificationText.isShown(this))
+        }
         if (result != null) {
             updateNotification(result, 100, isFinished = true)
             ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_DETACH)
@@ -209,6 +211,8 @@ class TranscriptionService : Service() {
             .setSmallIcon(it.tldl.app.R.drawable.ic_stat_tldl)
             .setCategory(NotificationCompat.CATEGORY_PROGRESS)
             .setOnlyAlertOnce(true)
+            // The transcription may be private: not on a watch or another connected device.
+            .setLocalOnly(true)
             .setContentIntent(pendingIntent)
             .setOngoing(!isFinished)
             .setAutoCancel(isFinished)

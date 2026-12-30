@@ -1,5 +1,8 @@
 package it.tldl.app.core.database
 
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -9,6 +12,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import java.util.concurrent.Callable
+import java.util.concurrent.CyclicBarrier
+import java.util.concurrent.Executors
 
 @RunWith(RobolectricTestRunner::class)
 class HistoryRepositoryTest {
@@ -287,5 +293,62 @@ class HistoryRepositoryTest {
         assertTrue(result.isFailure)
         repo.isOptInEnabled = false
         assertEquals(listOf("audio.m4a"), repo.getRecentTranscriptions().map { it.fileName })
+    }
+
+    @Test
+    fun `a failed save is reported, stays visible and is saved at the next attempt`() = runTest {
+        val saved = MutableStateFlow(listOf(TranscriptionEntity(1, "prima.m4a", "Prima")))
+        var isDiskFull = true
+        val dao = io.mockk.mockk<TranscriptionDao>()
+        io.mockk.every { dao.getAllFlow() } returns saved
+        io.mockk.coEvery { dao.insert(any()) } answers {
+            if (isDiskFull) throw IllegalStateException("Disco pieno")
+            saved.value = listOf(firstArg<TranscriptionEntity>().copy(id = 2)) + saved.value
+            2L
+        }
+        val repo = HistoryRepository(daoProvider = { DaoState.Open(dao) }, isOptInEnabled = true)
+
+        repo.saveTranscription("seconda.m4a", "Seconda")
+
+        assertEquals(HistoryAvailability.UNAVAILABLE, repo.availability.value)
+        assertEquals(listOf("Seconda", "Prima"), repo.getHistoryFlow().first().map { it.transcribedText })
+
+        isDiskFull = false
+        repo.saveSessionTranscriptions()
+
+        assertEquals(HistoryAvailability.AVAILABLE, repo.availability.value)
+        assertEquals(listOf(2L, 1L), repo.getHistoryFlow().first().map { it.id })
+    }
+
+    @Test
+    fun `a database that cannot be read is reported, not shown as empty`() = runTest {
+        val dao = io.mockk.mockk<TranscriptionDao>(relaxed = true)
+        io.mockk.every { dao.getAllFlow() } returns flow { throw IllegalStateException("Database danneggiato") }
+        val repo = HistoryRepository(daoProvider = { DaoState.Open(dao) }, isOptInEnabled = true)
+
+        assertTrue(repo.getHistoryFlow().first().isEmpty())
+
+        assertEquals(HistoryAvailability.UNAVAILABLE, repo.availability.value)
+    }
+
+    @Test
+    fun `every thread gets the same repository`() {
+        val instance = HistoryRepository::class.java.getDeclaredField("INSTANCE").apply { isAccessible = true }
+        val threads = Executors.newFixedThreadPool(8)
+        try {
+            repeat(50) {
+                instance.set(null, null)
+                val start = CyclicBarrier(8)
+                val found = List(8) {
+                    threads.submit(Callable {
+                        start.await()
+                        HistoryRepository.getInstance(RuntimeEnvironment.getApplication())
+                    })
+                }.map { it.get() }
+                assertEquals(1, found.distinct().size)
+            }
+        } finally {
+            threads.shutdown()
+        }
     }
 }

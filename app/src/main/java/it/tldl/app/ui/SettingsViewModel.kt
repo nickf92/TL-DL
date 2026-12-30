@@ -7,6 +7,7 @@ import androidx.compose.runtime.Immutable
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.work.*
+import it.tldl.app.core.service.NotificationText
 import it.tldl.app.core.stt.ModelCategory
 import it.tldl.app.core.stt.ModelDownloadWorker
 import it.tldl.app.core.stt.ModelInfo
@@ -105,6 +106,9 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     private val _transcriptionLanguage = MutableStateFlow(modelManager.getTranscriptionLanguage())
     val transcriptionLanguage = _transcriptionLanguage.asStateFlow()
 
+    private val _showsNotificationText = MutableStateFlow(NotificationText.isShown(application))
+    val showsNotificationText = _showsNotificationText.asStateFlow()
+
     /** Null until the phone has been checked. */
     private val _hasActiveSTTModel = MutableStateFlow<Boolean?>(null)
     val hasActiveSTTModel = _hasActiveSTTModel.asStateFlow()
@@ -132,6 +136,11 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     fun setTranscriptionLanguage(language: String) {
         modelManager.setTranscriptionLanguage(language)
         _transcriptionLanguage.value = language
+    }
+
+    fun setShowsNotificationText(shown: Boolean) {
+        NotificationText.setShown(getApplication(), shown)
+        _showsNotificationText.value = shown
     }
 
     /** Whether turning the history off must ask what to do with the saved transcriptions. */
@@ -184,14 +193,22 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                     }
                     repo.getHistoryFlow()
                 }
-                _historyAvailability.value =
-                    if (_isHistoryOptInEnabled.value) repo.availability.value
-                    else it.tldl.app.core.database.HistoryAvailability.AVAILABLE
+                // Followed, not read once: a save can fail later.
+                launch {
+                    repo.availability.collect { availability ->
+                        _historyAvailability.value =
+                            if (_isHistoryOptInEnabled.value) availability
+                            else it.tldl.app.core.database.HistoryAvailability.AVAILABLE
+                    }
+                }
                 flow.collect { items ->
                     _historyItems.value = items
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (t: Throwable) {
-                // Silently ignore DB load failure if uninitialized
+                Log.e("SettingsViewModel", "Failed to load history", t)
+                _historyAvailability.value = it.tldl.app.core.database.HistoryAvailability.UNAVAILABLE
             }
         }
     }
@@ -228,10 +245,10 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
             try {
                 val repo = it.tldl.app.core.database.HistoryRepository.getInstance(getApplication())
                 withContext(Dispatchers.IO) { repo.clearAllTranscriptions() }
+                loadHistory() // not after a failure: it would hide the warning
             } catch (t: Throwable) {
                 Log.e("SettingsViewModel", "Failed to clear history", t)
             }
-            loadHistory()
         }
     }
 
