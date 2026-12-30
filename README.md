@@ -2,7 +2,9 @@
 
 **TL;DL** è un'applicazione Android open-source e privacy-first progettata per la **trascrizione vocale interamente on-device** dei messaggi audio ricevuti da app di messaggistica come WhatsApp, Telegram e Signal.
 
-Nessun dato audio o testuale viene mai inviato a server remoti: l'elaborazione avviene al 100% sul tuo dispositivo in modo sicuro, veloce e privato.
+Nessun dato audio o testuale viene mai inviato a server remoti: l'elaborazione avviene al 100% sul tuo dispositivo in modo sicuro, veloce e privato. L'app usa internet solo per scaricare da Hugging Face i modelli che scegli.
+
+**Requisiti:** Android 8.0 o successivo, telefono ARM a 64 bit, da 160 a 670 MB liberi per il modello.
 
 ---
 
@@ -22,7 +24,7 @@ I messaggi vocali nelle app di messaggistica sono comodi da inviare, ma spesso s
 
 ### Disponibili
 
-- 🔒 **100% Offline & Riservato:** Nessun utilizzo di API esterne per la trascrizione. Funziona perfettamente anche senza connessione internet.
+- 🔒 **100% Offline & Riservato:** Nessun utilizzo di API esterne per la trascrizione. Scaricato un modello, funziona anche senza connessione internet.
 - 📚 **Più vocali insieme:** condividendone diversi in una volta vengono trascritti in coda, uno dopo l'altro, e nel foglio si passa dall'uno all'altro con le frecce.
 - 📲 **Integrazione "Share Intent" Intuitiva:** Condividi qualsiasi messaggio vocale da WhatsApp o Telegram verso TL;DL: si aprirà una schermata in sovraimpressione (*Bottom Sheet*) rapida e trasparente, senza dover cambiare contesto.
 - ⚙️ **Foreground Service per File Lunghi:** Per gli audio più lunghi, l'elaborazione continua in background tramite notifica di sistema con percentuale di completamento in tempo reale. A foglio chiuso, una notifica avvisa quando il testo è pronto.
@@ -36,7 +38,7 @@ I messaggi vocali nelle app di messaggistica sono comodi da inviare, ma spesso s
 
 ### Pianificate
 - 📦 Più modelli nel catalogo.
-- 🌐 Traduzione dell'interfaccia ([#143](https://github.com/nickf92/TL-DR/issues/143)).
+- 🌐 Traduzione dell'interfaccia, oggi solo in italiano: i testi sono già tutti in `strings.xml`.
 - ☕ Donazioni volontarie ([#13](https://github.com/nickf92/TL-DR/issues/13)).
 
 L'elenco completo è nelle [issue aperte](https://github.com/nickf92/TL-DR/issues).
@@ -117,6 +119,22 @@ Tutti gli APK di debug, anche quelli compilati in locale, sono firmati con `app/
 - [Specifica Motore STT Sherpa-ONNX & RAM](docs/specs/sherpa_onnx_implementation_specs.md)
 - [Specifica VAD & Post-Processing Formattazione](docs/specs/vad_postprocessing_specs.md)
 - [Issue aperte su GitHub](https://github.com/nickf92/TL-DR/issues)
+
+---
+
+## 🙏 Crediti
+
+I modelli non sono inclusi nell'app: si scaricano, già convertiti per `sherpa-onnx`, dai [repository di csukuangfj](https://huggingface.co/csukuangfj).
+
+| Componente | Autore | Licenza |
+| :--- | :--- | :--- |
+| [Whisper](https://github.com/openai/whisper) Base e Small | OpenAI | MIT |
+| [Parakeet Ultra](https://huggingface.co/moondream/parakeet-ultra) e [Redux](https://huggingface.co/moondream/parakeet-redux) | Moondream, da NVIDIA Parakeet TDT 0.6B v3 | CC BY 4.0 |
+| [Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) | NVIDIA | CC BY 4.0 |
+| [Silero VAD](https://github.com/snakers4/silero-vad) (incluso nell'app) | Silero Team | MIT |
+| [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) | k2-fsa | Apache 2.0 |
+| [ONNX Runtime](https://github.com/microsoft/onnxruntime) | Microsoft | MIT |
+| [SQLCipher](https://github.com/sqlcipher/sqlcipher) | Zetetic | BSD a 3 clausole |
 
 ---
 

@@ -1,7 +1,7 @@
 # Specifiche Tecniche e Architetturali (Rifinite)
 **Progetto:** TL;DL - App di Trascrizione Vocale Offline e Privacy-First per Android
 
-## 1. Sintesi delle Decisioni Architetturali (Grill-Me)
+## 1. Sintesi delle Decisioni Architetturali
 
 | Ambito | Scelta Architetturale | Rationale & Benefici |
 | :--- | :--- | :--- |
