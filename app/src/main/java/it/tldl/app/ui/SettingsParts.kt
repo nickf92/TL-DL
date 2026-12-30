@@ -214,8 +214,8 @@ private fun ModelRowsPreview() = TLDLTheme(dynamicColor = false) {
         Column {
             SettingsSection(stringResource(R.string.settings_section_models))
             ModelRow(ModelItemState(ModelInfo("a", "Whisper Base", 600, 150, description = "Multilingua, veloce", isIdealCap = true), isDownloaded = true, isSelected = true), {}, {}, {})
-            ModelRow(ModelItemState(ModelInfo("b", "Whisper Small", 1200, 375, description = "Multilingua, più precisa"), isDownloaded = false, isDownloading = true, downloadProgress = 38), {}, {}, {})
-            ModelRow(ModelItemState(ModelInfo("c", "Parakeet TDT v3", 1500, 671, description = "25 lingue europee, la più precisa"), isDownloaded = false, isSafe = false), {}, {}, {})
+            ModelRow(ModelItemState(ModelInfo("b", "Whisper Small", 1200, 375, description = "Multilingua, più precisa di Base"), isDownloaded = false, isDownloading = true, downloadProgress = 38), {}, {}, {})
+            ModelRow(ModelItemState(ModelInfo("c", "Parakeet Ultra", 1500, 671, description = "25 lingue europee, la più precisa"), isDownloaded = false, isSafe = false), {}, {}, {})
         }
     }
 }

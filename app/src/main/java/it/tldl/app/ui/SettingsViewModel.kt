@@ -52,6 +52,10 @@ fun modelDownload(state: WorkInfo.State, progress: Int, error: String?): ModelDo
     WorkInfo.State.SUCCEEDED, WorkInfo.State.CANCELLED -> ModelDownload(isActive = false)
 }
 
+/** Whether the settings show this model: one replaced by a better one only while it is on the phone. */
+val ModelItemState.isOffered: Boolean
+    get() = !info.isReplaced || isDownloaded || isDownloading
+
 /** This model with its [download], if any; one already on the phone has nothing to show. */
 fun ModelItemState.withDownload(download: ModelDownload?): ModelItemState =
     if (isDownloaded || download == null) copy(isDownloading = false, isWaiting = false, downloadProgress = 0, error = null)
@@ -246,7 +250,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                 ).withDownload(downloads[info.id])
             }
 
-            _transcriptionModels.value = allStates.filter { it.info.category == ModelCategory.TRANSCRIPTION }
+            _transcriptionModels.value = allStates.filter { it.info.category == ModelCategory.TRANSCRIPTION && it.isOffered }
             _cleaningModels.value = allStates.filter { it.info.category == ModelCategory.TEXT_CLEANING }
         }
     }

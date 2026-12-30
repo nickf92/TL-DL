@@ -16,6 +16,8 @@ enum class ModelCategory {
 /** What a file is for the STT engine. */
 enum class ModelFileRole {
     ENCODER,
+    /** Loaded by the encoder itself, which looks for this name in its own folder. */
+    ENCODER_WEIGHTS,
     DECODER,
     JOINER,
     TOKENS
@@ -45,6 +47,8 @@ data class ModelInfo(
     val type: ModelType = ModelType.WHISPER,
     val category: ModelCategory = ModelCategory.TRANSCRIPTION,
     val isIdealCap: Boolean = false,
+    /** A better model took its place: offered no more, but whoever has it keeps it. */
+    val isReplaced: Boolean = false,
     val files: List<ModelFile> = emptyList(),
     /** One line on what the model is good at, shown under its name. */
     val description: String = "",

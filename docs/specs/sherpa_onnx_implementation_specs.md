@@ -22,11 +22,17 @@
 
 ## 2. Modelli e RAM
 
-| Modello | Download | RAM richiesta | Lingue |
-| :--- | :--- | :--- | :--- |
-| **Whisper Base** (consigliato) | 160 MB | 600 MB | Multilingua |
-| **Whisper Small** | 375 MB | 1200 MB | Multilingua |
-| **Parakeet TDT v3** | 671 MB | 1500 MB | 25 lingue europee, riconosciute da solo |
+| Modello | Download | RAM richiesta | Lingue | Errori in italiano |
+| :--- | :--- | :--- | :--- | :--- |
+| **Whisper Base** (consigliato) | 160 MB | 600 MB | Multilingua | 22,7% |
+| **Whisper Small** | 375 MB | 1200 MB | Multilingua | 10,3% |
+| **Parakeet Redux** (int4) | 388 MB | 1100 MB | 25 lingue europee, riconosciute da solo | 4,5% |
+| **Parakeet Ultra** | 671 MB | 1500 MB | 25 lingue europee, riconosciute da solo | 2,9% |
+| **Parakeet TDT v3** (sostituito da Ultra) | 671 MB | 1500 MB | 25 lingue europee, riconosciute da solo | 3,3% |
+
+*Errori: parole sbagliate su 80 frasi di FLEURS (circa 19 minuti di audio letto e pulito), unite in blocchi fino a circa 28 s, con `sherpa-onnx` 2.0.3 su un server. Sui vocali veri sono di più.*
+
+Un modello con `replaced` nel catalogo non viene più proposto: resta visibile e utilizzabile solo per chi l'ha già scaricato.
 
 Il catalogo è in `assets/bundled_manifest.json`, letto da `ModelCatalog`. Per ogni modello indica tipo, RAM, repository e revisione su Hugging Face, e per ogni file ruolo, dimensione e impronta SHA-256. La revisione è fissa: i file non cambiano finché non si aggiorna il catalogo. Per aggiungere una variante di Whisper o Parakeet basta una voce nuova; un altro tipo di modello richiede codice in `SherpaOnnxEngine`.
 

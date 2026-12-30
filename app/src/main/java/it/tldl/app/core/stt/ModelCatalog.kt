@@ -31,6 +31,7 @@ object ModelCatalog {
             ramRequiredMb = model.getLong("ramRequiredMb"),
             sizeMb = files.sumOf { it.sizeBytes } / 1_000_000,
             isIdealCap = model.getBoolean("recommended"),
+            isReplaced = model.optBoolean("replaced"),
             files = files,
         )
     }
