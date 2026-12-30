@@ -74,5 +74,7 @@ jobs:
         if: failure()
         run: |
           tail -50 emulator.log || true
+          adb logcat -b crash -d || true
+          adb logcat -b events -d | grep -E "am_(crash|kill|proc_died|proc_start|anr).*tldl" || true
           adb logcat -d | grep -E "AndroidRuntime|DEBUG|tldl|ModelDownload|Transcription|History|linker" | tail -150 || true
           find app/build/outputs/androidTest-results -name '*.xml' -exec cat {} + || true
