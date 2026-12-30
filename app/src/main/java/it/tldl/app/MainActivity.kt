@@ -286,8 +286,8 @@ fun SettingsScreen(
             snackbarHostState.showSnackbar(notificationsDeniedText, duration = SnackbarDuration.Long)
         }
     }
-    fun startDownload(info: ModelInfo) {
-        viewModel.downloadModel(info)
+    fun startDownload(info: ModelInfo, allowMobileData: Boolean) {
+        viewModel.downloadModel(info, allowMobileData)
         // It takes minutes: a notification says when the model is ready.
         if (NotificationPermission.shouldAsk(context)) {
             NotificationPermission.markAsked(context)
@@ -296,7 +296,7 @@ fun SettingsScreen(
     }
     val onDownload = { info: ModelInfo ->
         // Hundreds of MB: without Wi-Fi the user decides.
-        if (viewModel.isOnMeteredNetwork()) modelToDownload = info else startDownload(info)
+        if (viewModel.isOnMeteredNetwork()) modelToDownload = info else startDownload(info, allowMobileData = false)
     }
     val onCancelDownload = remember(viewModel) { { id: String -> viewModel.cancelDownload(id) } }
     val onSelectSTT = remember(viewModel) { { id: String -> viewModel.selectModel(id) } }
@@ -311,7 +311,7 @@ fun SettingsScreen(
             confirmButton = {
                 Button(onClick = {
                     modelToDownload = null
-                    startDownload(model)
+                    startDownload(model, allowMobileData = true)
                 }) { Text(stringResource(R.string.action_download)) }
             },
             dismissButton = {

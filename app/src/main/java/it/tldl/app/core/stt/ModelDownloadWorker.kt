@@ -44,9 +44,14 @@ class ModelDownloadWorker(
 
         fun uniqueWorkName(modelId: String): String = "download_$modelId"
 
-        fun request(modelId: String): OneTimeWorkRequest =
+        /** [allowMobileData]: the user agreed to it. Otherwise the download goes on only with Wi-Fi. */
+        fun request(modelId: String, allowMobileData: Boolean): OneTimeWorkRequest =
             OneTimeWorkRequestBuilder<ModelDownloadWorker>()
-                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+                .setConstraints(
+                    Constraints.Builder()
+                        .setRequiredNetworkType(if (allowMobileData) NetworkType.CONNECTED else NetworkType.UNMETERED)
+                        .build()
+                )
                 .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 10, TimeUnit.SECONDS)
                 .setInputData(workDataOf(KEY_MODEL_ID to modelId))
                 .build()

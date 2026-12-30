@@ -5,8 +5,14 @@ import android.content.ContentResolver
 import android.content.Context
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -21,6 +27,7 @@ import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
+import java.io.InputStream
 
 @RunWith(RobolectricTestRunner::class)
 class SharedAudioImporterTest {
@@ -33,7 +40,7 @@ class SharedAudioImporterTest {
         val resolver = mockk<ContentResolver> {
             every { openInputStream(uri) } returns ByteArrayInputStream(byteArrayOf(1, 2, 3, 4))
         }
-        val target = SharedAudioImporter.cacheFileFor(context.cacheDir, null, now = 42L)
+        val target = SharedAudioImporter.cacheFileFor(context.cacheDir, null)
 
         val result = SharedAudioImporter.import(
             resolver, uri, target, StandardTestDispatcher(testScheduler)
@@ -49,7 +56,7 @@ class SharedAudioImporterTest {
         val resolver = mockk<ContentResolver> {
             every { openInputStream(uri) } throws FileNotFoundException("missing")
         }
-        val target = SharedAudioImporter.cacheFileFor(context.cacheDir, null, now = 43L)
+        val target = SharedAudioImporter.cacheFileFor(context.cacheDir, null)
 
         try {
             SharedAudioImporter.import(
@@ -66,7 +73,7 @@ class SharedAudioImporterTest {
     fun `a provider that returns no stream is an unreadable audio`() = runTest {
         val uri = Uri.parse("content://whatsapp/empty.ogg")
         val resolver = mockk<ContentResolver> { every { openInputStream(uri) } returns null }
-        val target = SharedAudioImporter.cacheFileFor(context.cacheDir, null, now = 44L)
+        val target = SharedAudioImporter.cacheFileFor(context.cacheDir, null)
 
         try {
             SharedAudioImporter.import(resolver, uri, target, StandardTestDispatcher(testScheduler))
@@ -79,9 +86,41 @@ class SharedAudioImporterTest {
 
     @Test
     fun `cache file keeps the prefix the pipeline uses for the history name`() {
-        val file = SharedAudioImporter.cacheFileFor(context.cacheDir, null, now = 7L)
+        val file = SharedAudioImporter.cacheFileFor(context.cacheDir, null)
         assertTrue(file.name.startsWith("input_audio_"))
-        assertEquals("input_audio_7.audio", file.name)
+        assertEquals("audio", file.extension)
+    }
+
+    @Test
+    fun `audios shared together get different files`() {
+        val names = List(100) { SharedAudioImporter.cacheFileFor(context.cacheDir, null).name }
+
+        assertEquals(100, names.toSet().size)
+    }
+
+    @Test
+    fun `a cancelled import stops and leaves no file behind`() = runBlocking {
+        val uri = Uri.parse("content://whatsapp/long.ogg")
+        val copying = CompletableDeferred<Unit>()
+        // Slow enough for the cancel to arrive in the middle.
+        val slow = object : InputStream() {
+            private var blocks = 2000
+            override fun read(): Int = 1
+            override fun read(b: ByteArray, off: Int, len: Int): Int {
+                copying.complete(Unit)
+                Thread.sleep(1)
+                return if (blocks-- > 0) len else -1
+            }
+        }
+        val resolver = mockk<ContentResolver> { every { openInputStream(uri) } returns slow }
+        val target = SharedAudioImporter.cacheFileFor(context.cacheDir, null)
+
+        val import = launch(Dispatchers.IO) { SharedAudioImporter.import(resolver, uri, target) }
+        copying.await()
+        withTimeout(10_000) { import.cancelAndJoin() }
+
+        assertTrue(import.isCancelled)
+        assertFalse(target.exists())
     }
 
     @Test

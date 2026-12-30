@@ -180,6 +180,26 @@ class TranscriptionSessionTest {
     }
 
     @Test
+    fun `the audio of a request cancelled and closed while queued is deleted`() = runTest {
+        val fake = FakeTranscriber()
+        val session = session(fake)
+        val a = audio("a")
+        val b = audio("b")
+        fake.gates[a.name] = CompletableDeferred()
+        session.submit { a }
+        val second = session.submit { b }
+        runCurrent()
+
+        session.cancel(second)
+        session.release(second)
+        fake.gates[a.name]!!.complete(Unit)
+        advanceUntilIdle()
+
+        assertFalse(b.exists())
+        assertTrue(a.exists())
+    }
+
+    @Test
     fun `an unreadable audio ends in an error and the next request still runs`() = runTest {
         val session = session(FakeTranscriber())
 

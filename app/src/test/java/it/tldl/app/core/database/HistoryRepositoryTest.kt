@@ -205,6 +205,40 @@ class HistoryRepositoryTest {
     }
 
     @Test
+    fun `deleting everything also deletes the transcriptions set aside`() = runTest {
+        var isStoreSaved = true
+        val repo = HistoryRepository(
+            daoProvider = { throw AssertionError("The history is off: its database stays closed") },
+            isOptInEnabled = false,
+            resetStore = { isStoreSaved = false },
+            savedStoreExists = { isStoreSaved },
+        )
+        repo.saveTranscription("audio.m4a", "Testo")
+
+        repo.clearAllTranscriptions()
+
+        assertFalse(repo.hasSavedHistory())
+        assertTrue(repo.getRecentTranscriptions().isEmpty())
+    }
+
+    @Test
+    fun `deleting everything with the history on keeps its database`() = runTest {
+        var resets = 0
+        val dao = io.mockk.mockk<TranscriptionDao>(relaxed = true)
+        val repo = HistoryRepository(
+            daoProvider = { DaoState.Open(dao) },
+            isOptInEnabled = true,
+            resetStore = { resets++ },
+            savedStoreExists = { true },
+        )
+
+        repo.clearAllTranscriptions()
+
+        io.mockk.coVerify(exactly = 1) { dao.clearAll() }
+        assertEquals(0, resets)
+    }
+
+    @Test
     fun `transcriptions set aside do not stay visible in memory`() = runTest {
         val repo = HistoryRepository(
             daoProvider = { DaoState.Open(io.mockk.mockk(relaxed = true)) },

@@ -149,7 +149,9 @@ fun ModelRow(
                         ),
                         color = MaterialTheme.colorScheme.error
                     )
-                    state.isWaiting -> Text(stringResource(R.string.model_download_waiting))
+                    state.isWaiting -> Text(
+                        stringResource(if (state.needsWifi) R.string.model_download_waiting_wifi else R.string.model_download_waiting)
+                    )
                     state.isDownloading -> Text(stringResource(R.string.model_downloading, state.downloadProgress))
                     state.isSelected -> Text(stringResource(R.string.model_in_use), color = MaterialTheme.colorScheme.primary)
                     !state.isDownloaded -> Text(

@@ -35,7 +35,7 @@ class SmokeTest {
     @Test
     fun aVoiceMessageIsTranscribedAndSavedInTheEncryptedHistory() = runBlocking {
         val modelId = "whisper-base"
-        val download = ModelDownloadWorker.request(modelId)
+        val download = ModelDownloadWorker.request(modelId, allowMobileData = true)
         val workManager = WorkManager.getInstance(context)
         workManager.enqueueUniqueWork(ModelDownloadWorker.uniqueWorkName(modelId), ExistingWorkPolicy.KEEP, download)
         val downloaded = withTimeout(5 * 60_000L) {

@@ -26,6 +26,8 @@ data class ModelItemState(
     val isDownloading: Boolean = false,
     /** Asked for, but not running: no connection, or waiting to try again. */
     val isWaiting: Boolean = false,
+    /** Waiting, and allowed to go on only with Wi-Fi. */
+    val needsWifi: Boolean = false,
     val downloadProgress: Int = 0,
     val isSafe: Boolean = true,
     /** The best model of the catalog for this phone. */
@@ -39,14 +41,15 @@ enum class ModelError { DOWNLOAD, NO_SPACE }
 data class ModelDownload(
     val isActive: Boolean,
     val isWaiting: Boolean = false,
+    val needsWifi: Boolean = false,
     val progress: Int = 0,
     val error: ModelError? = null,
 )
 
-/** What a download in [state] looks like to the user. */
-fun modelDownload(state: WorkInfo.State, progress: Int, error: String?): ModelDownload = when (state) {
+/** What a download in [state] looks like to the user; [needsWifi] when mobile data was not agreed to. */
+fun modelDownload(state: WorkInfo.State, progress: Int, error: String?, needsWifi: Boolean = false): ModelDownload = when (state) {
     WorkInfo.State.RUNNING -> ModelDownload(isActive = true, progress = progress)
-    WorkInfo.State.ENQUEUED, WorkInfo.State.BLOCKED -> ModelDownload(isActive = true, isWaiting = true)
+    WorkInfo.State.ENQUEUED, WorkInfo.State.BLOCKED -> ModelDownload(isActive = true, isWaiting = true, needsWifi = needsWifi)
     WorkInfo.State.FAILED -> ModelDownload(
         isActive = false,
         error = if (error == ModelDownloadWorker.ERROR_NO_SPACE) ModelError.NO_SPACE else ModelError.DOWNLOAD
@@ -60,10 +63,11 @@ val ModelItemState.isOffered: Boolean
 
 /** This model with its [download], if any; one already on the phone has nothing to show. */
 fun ModelItemState.withDownload(download: ModelDownload?): ModelItemState =
-    if (isDownloaded || download == null) copy(isDownloading = false, isWaiting = false, downloadProgress = 0, error = null)
+    if (isDownloaded || download == null) copy(isDownloading = false, isWaiting = false, needsWifi = false, downloadProgress = 0, error = null)
     else copy(
         isDownloading = download.isActive,
         isWaiting = download.isWaiting,
+        needsWifi = download.needsWifi,
         downloadProgress = download.progress,
         error = download.error
     )
@@ -223,10 +227,11 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             try {
                 val repo = it.tldl.app.core.database.HistoryRepository.getInstance(getApplication())
-                repo.clearAllTranscriptions()
+                withContext(Dispatchers.IO) { repo.clearAllTranscriptions() }
             } catch (t: Throwable) {
                 Log.e("SettingsViewModel", "Failed to clear history", t)
             }
+            loadHistory()
         }
     }
 
@@ -311,7 +316,8 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                     downloads = downloads + (model.id to modelDownload(
                         info.state,
                         info.progress.getInt(ModelDownloadWorker.KEY_PROGRESS, 0),
-                        info.outputData.getString(ModelDownloadWorker.KEY_ERROR)
+                        info.outputData.getString(ModelDownloadWorker.KEY_ERROR),
+                        needsWifi = info.constraints.requiredNetworkType == NetworkType.UNMETERED
                     ))
                     _transcriptionModels.value = _transcriptionModels.value.map { it.withDownload(downloads[it.info.id]) }
                     _cleaningModels.value = _cleaningModels.value.map { it.withDownload(downloads[it.info.id]) }
@@ -324,14 +330,15 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     fun isOnMeteredNetwork(): Boolean =
         getApplication<Application>().getSystemService(ConnectivityManager::class.java)?.isActiveNetworkMetered ?: true
 
-    fun downloadModel(model: ModelInfo) {
+    /** Without [allowMobileData] the download stops when the Wi-Fi goes, and waits for it. */
+    fun downloadModel(model: ModelInfo, allowMobileData: Boolean) {
         viewModelScope.launch {
             if (isDownloaded(model.id)) return@launch
             // KEEP: asking again never restarts a download under way.
             workManager.enqueueUniqueWork(
                 ModelDownloadWorker.uniqueWorkName(model.id),
                 ExistingWorkPolicy.KEEP,
-                ModelDownloadWorker.request(model.id)
+                ModelDownloadWorker.request(model.id, allowMobileData)
             )
         }
     }

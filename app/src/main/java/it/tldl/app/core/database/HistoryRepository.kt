@@ -168,12 +168,15 @@ class HistoryRepository(
         persistentDao()?.deleteById(id)
     }
 
+    /** Deletes every transcription, also those saved but hidden because the history is off. */
     suspend fun clearAllTranscriptions() {
         synchronized(sessionMemoryStore) {
             sessionMemoryStore.clear()
             sessionFlow.value = emptyList()
         }
-        persistentDao()?.clearAll()
+        val dao = persistentDao()
+        if (dao != null) dao.clearAll()
+        else if (savedStoreExists()) resetPersistentHistory()
     }
 
     fun clearSessionMemory() {
