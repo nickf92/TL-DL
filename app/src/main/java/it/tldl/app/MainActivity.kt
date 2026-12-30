@@ -227,21 +227,23 @@ fun SettingsScreen(
             text = {
                 Text(stringResource(R.string.history_disable_dialog_body))
             },
+            // Three long labels, one under the other: the choice that loses nothing stands out.
             confirmButton = {
-                Button(
-                    onClick = {
-                        viewModel.disableHistory(deleteSaved = true)
+                Column(horizontalAlignment = Alignment.End) {
+                    Button(onClick = {
+                        viewModel.disableHistory(deleteSaved = false)
                         showDisableHistoryDialog = false
-                        Toast.makeText(context, R.string.history_saved_deleted, Toast.LENGTH_SHORT).show()
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
-                ) { Text(stringResource(R.string.history_disable_dialog_delete)) }
-            },
-            dismissButton = {
-                TextButton(onClick = {
-                    viewModel.disableHistory(deleteSaved = false)
-                    showDisableHistoryDialog = false
-                }) { Text(stringResource(R.string.history_disable_dialog_keep)) }
+                    }) { Text(stringResource(R.string.history_disable_dialog_keep)) }
+                    TextButton(
+                        onClick = {
+                            viewModel.disableHistory(deleteSaved = true)
+                            showDisableHistoryDialog = false
+                            Toast.makeText(context, R.string.history_saved_deleted, Toast.LENGTH_SHORT).show()
+                        },
+                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                    ) { Text(stringResource(R.string.history_disable_dialog_delete)) }
+                    TextButton(onClick = { showDisableHistoryDialog = false }) { Text(stringResource(R.string.action_cancel)) }
+                }
             }
         )
     }
