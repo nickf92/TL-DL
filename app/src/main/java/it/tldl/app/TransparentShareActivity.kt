@@ -118,7 +118,7 @@ class TransparentShareActivity : ComponentActivity() {
         }
 
         setContent {
-            it.tldl.app.ui.theme.TLDLTheme {
+            it.tldl.app.ui.theme.AppTheme {
                 val shownId = requestId
                 val state by remember(shownId) { shownId?.let { session.observe(it) } ?: noRequest }.collectAsState()
                 // Every voice message of the share, for the summary line.

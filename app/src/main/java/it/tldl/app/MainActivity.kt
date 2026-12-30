@@ -1,8 +1,10 @@
 package it.tldl.app
 
 import androidx.compose.ui.res.stringResource
+import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
 import androidx.activity.compose.BackHandler
@@ -65,12 +67,19 @@ import it.tldl.app.ui.Wordmark
 import it.tldl.app.ui.homeNotice
 import it.tldl.app.ui.visibleHistory
 import it.tldl.app.ui.SettingsViewModel
+import it.tldl.app.ui.theme.Appearance
+import it.tldl.app.ui.theme.ThemeMode
+import it.tldl.app.ui.theme.isAppInDarkTheme
 
 class MainActivity : ComponentActivity() {
 
     companion object {
         /** Opens the settings, where the models are, for a voice message waiting for one: going back returns to it. */
         const val EXTRA_OPEN_SETTINGS = "open_settings"
+
+        /** Behind the navigation buttons where Android draws none itself: the defaults of enableEdgeToEdge. */
+        private val LIGHT_BAR_SCRIM = Color.argb(0xe6, 0xff, 0xff, 0xff)
+        private val DARK_BAR_SCRIM = Color.argb(0x80, 0x1b, 0x1b, 0x1b)
     }
 
     /** Every short confirmation of the app, on whichever screen is open. */
@@ -103,7 +112,16 @@ class MainActivity : ComponentActivity() {
         CrashLog.take(this)?.let { showCrashReport(it) }
 
         setContent {
-            it.tldl.app.ui.theme.TLDLTheme {
+            // The theme chosen in the settings can differ from the phone's: the bars follow the app.
+            val isDark = isAppInDarkTheme()
+            DisposableEffect(isDark) {
+                enableEdgeToEdge(
+                    statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { isDark },
+                    navigationBarStyle = SystemBarStyle.auto(LIGHT_BAR_SCRIM, DARK_BAR_SCRIM) { isDark }
+                )
+                onDispose {}
+            }
+            it.tldl.app.ui.theme.AppTheme {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
@@ -355,6 +373,45 @@ fun SettingsScreen(
         )
     }
 
+    val appearance = remember { Appearance.get(context) }
+    val themeMode by appearance.themeMode.collectAsState()
+    val usesPhoneColors by appearance.usesPhoneColors.collectAsState()
+    val themeOptions = listOf(
+        ThemeMode.SYSTEM.name to stringResource(R.string.settings_theme_system),
+        ThemeMode.LIGHT.name to stringResource(R.string.settings_theme_light),
+        ThemeMode.DARK.name to stringResource(R.string.settings_theme_dark)
+    )
+    val colorOptions = listOf(
+        true.toString() to stringResource(R.string.settings_colors_phone),
+        false.toString() to stringResource(R.string.settings_colors_app)
+    )
+    var isThemeDialogOpen by remember { mutableStateOf(false) }
+    if (isThemeDialogOpen) {
+        SingleChoiceDialog(
+            title = stringResource(R.string.settings_theme),
+            options = themeOptions,
+            selected = themeMode.name,
+            onSelect = {
+                isThemeDialogOpen = false
+                appearance.setThemeMode(ThemeMode.valueOf(it))
+            },
+            onDismiss = { isThemeDialogOpen = false }
+        )
+    }
+    var isColorsDialogOpen by remember { mutableStateOf(false) }
+    if (isColorsDialogOpen) {
+        SingleChoiceDialog(
+            title = stringResource(R.string.settings_colors),
+            options = colorOptions,
+            selected = usesPhoneColors.toString(),
+            onSelect = {
+                isColorsDialogOpen = false
+                appearance.setUsesPhoneColors(it.toBoolean())
+            },
+            onDismiss = { isColorsDialogOpen = false }
+        )
+    }
+
     // Decided on arrival: the sections do not move while a model downloads.
     val isFirstModel = rememberSaveable { !viewModel.hasActiveSTTModel.value }
     val hasModel by viewModel.hasActiveSTTModel.collectAsState()
@@ -455,6 +512,22 @@ fun SettingsScreen(
                         if (!enabled && viewModel.hasSavedHistory()) showDisableHistoryDialog = true
                         else viewModel.toggleHistoryOptIn(enabled)
                     }
+                )
+            }
+
+            item(key = "section_appearance") { SettingsSection(stringResource(R.string.settings_section_appearance)) }
+            item(key = "theme") {
+                ValueSetting(
+                    title = stringResource(R.string.settings_theme),
+                    value = themeOptions.first { it.first == themeMode.name }.second,
+                    onClick = { isThemeDialogOpen = true }
+                )
+            }
+            if (Appearance.hasPhoneColors) item(key = "colors") {
+                ValueSetting(
+                    title = stringResource(R.string.settings_colors),
+                    value = colorOptions.first { it.first == usesPhoneColors.toString() }.second,
+                    onClick = { isColorsDialogOpen = true }
                 )
             }
 
