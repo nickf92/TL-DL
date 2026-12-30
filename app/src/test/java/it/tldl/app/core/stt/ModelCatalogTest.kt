@@ -19,8 +19,11 @@ class ModelCatalogTest {
     }
 
     @Test
-    fun `one model is recommended`() {
-        assertEquals(listOf("whisper-base"), models.filter { it.isIdealCap }.map { it.id })
+    fun `every model has what the recommendation is computed from`() {
+        for (model in models) {
+            assertTrue(model.id, model.ramRequiredMb > 0)
+            assertTrue(model.id, model.italianErrorPercent > 0 && model.italianErrorPercent < 100)
+        }
     }
 
     @Test

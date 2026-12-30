@@ -46,7 +46,8 @@ data class ModelInfo(
     val engine: String = "sherpa-onnx",
     val type: ModelType = ModelType.WHISPER,
     val category: ModelCategory = ModelCategory.TRANSCRIPTION,
-    val isIdealCap: Boolean = false,
+    /** Words wrong out of 100 in Italian, always measured with scripts/measure_italian.py. */
+    val italianErrorPercent: Double = 100.0,
     /** A better model took its place: offered no more, but whoever has it keeps it. */
     val isReplaced: Boolean = false,
     val files: List<ModelFile> = emptyList(),

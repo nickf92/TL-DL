@@ -31,7 +31,7 @@ fun modelSummary(info: ModelInfo): String =
     listOf(info.description, formatMemory(info.sizeMb)).filter { it.isNotBlank() }.joinToString(" · ")
 
 /** Whether the model fits this phone, in words. */
-fun modelFit(isSafe: Boolean): String = if (isSafe) "Adatto al tuo telefono" else "Potrebbe essere lento su questo telefono"
+fun modelFit(isSafe: Boolean): String = if (isSafe) "Adatto al tuo telefono" else "Potrebbe richiedere troppa memoria per questo telefono"
 
 /** The title of a group of settings. */
 @Composable
@@ -124,7 +124,7 @@ fun ModelRow(
         headlineContent = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(model.name)
-                if (model.isIdealCap) {
+                if (state.isRecommended) {
                     Spacer(Modifier.width(8.dp))
                     Text(
                         stringResource(R.string.model_recommended),
@@ -213,7 +213,7 @@ private fun ModelRowsPreview() = TLDLTheme(dynamicColor = false) {
     Surface {
         Column {
             SettingsSection(stringResource(R.string.settings_section_models))
-            ModelRow(ModelItemState(ModelInfo("a", "Whisper Base", 600, 150, description = "Multilingua, veloce", isIdealCap = true), isDownloaded = true, isSelected = true), {}, {}, {})
+            ModelRow(ModelItemState(ModelInfo("a", "Whisper Base", 600, 150, description = "Multilingua, veloce"), isDownloaded = true, isSelected = true, isRecommended = true), {}, {}, {})
             ModelRow(ModelItemState(ModelInfo("b", "Whisper Small", 1200, 375, description = "Multilingua, più precisa di Base"), isDownloaded = false, isDownloading = true, downloadProgress = 38), {}, {}, {})
             ModelRow(ModelItemState(ModelInfo("c", "Parakeet Ultra", 1500, 671, description = "25 lingue europee, la più precisa"), isDownloaded = false, isSafe = false), {}, {}, {})
         }
