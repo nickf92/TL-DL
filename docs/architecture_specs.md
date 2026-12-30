@@ -6,7 +6,7 @@
 | Ambito | Scelta Architetturale | Rationale & Benefici |
 | :--- | :--- | :--- |
 | **Background Execution** | `Foreground Service` con notifica persistente e progress bar | Garantisce che l'elaborazione non venga terminata da Android durante l'uso di altre app e aggiorna in tempo reale la percentuale di completamento. |
-| **Audio Pipeline & Decodifica** | `Android MediaCodec` (Primary) + `FFmpegKit audio-only` (Fallback) | Riduce la dimensione dell'APK di ~10-15MB sfruttando i decodificatori hardware nativi di Android (Opus, AAC, MP3), usando FFmpeg solo per formati non riconosciuti. |
+| **Audio Pipeline & Decodifica** | `Android MediaCodec`, unico decoder (FFmpegKit rimosso, #141) | Legge tutti i formati dei vocali con i decodificatori di Android, spesso in hardware, senza librerie native in più nell'APK. |
 | **Gestione Catalogo Modelli** | `Asset locale (bundled_manifest.json)` + Sync da Hugging Face (pianificato, #10/#130: oggi il catalogo è in `ModelManager`) | Funzionamento 100% offline out-of-the-box con aggiornamento remoto delle ultime novità quando la rete è disponibile. |
 | **UX & Trigger Share Intent** | `Bottom Sheet su Activity Trasparente` | Interfaccia in sovraimpressione diretta sulle app di messaggistica (WhatsApp, Telegram) senza richiedere permessi speciali di overlay (`SYSTEM_ALERT_WINDOW`). |
 | **Persistenza & Privacy** | `Room DB Cifrato` (Android KeyStore + AES-256/SQLCipher) | Cronologia opt-in criptata nativamente con chiavi generate in hardware safe-storage; di default vige la sola memoria RAM temporanea. |
@@ -16,11 +16,11 @@
 ## 2. Dettaglio Componenti e Flussi di Sistema
 
 ### 2.1. Pipeline Audio & Conversione (`AudioProcessor`)
-1. **Ricezione File:** L'utente invia un file audio (es. `.opus` da WhatsApp, `.m4a` da Telegram, `.mp3`, `.wav`) all'app tramite `ACTION_SEND` (Share Intent).
+1. **Ricezione File:** L'utente invia un file audio (es. `.opus` da WhatsApp, `.m4a` da Telegram, `.mp3`, `.wav`) all'app tramite `ACTION_SEND`, o più file insieme con `ACTION_SEND_MULTIPLE`. `SharedAudioImporter` li copia subito nella cache.
 2. **Estrazione e Parsing:** `MediaExtractor` analizza il contenitore e le tracce audio.
 3. **Decodifica Hardware (`MediaCodec`):** L'audio viene decodificato in streaming PCM raw.
 4. **Resampling & Downmixing:** I campioni audio vengono convertiti in **PCM 16-bit Mono @ 16000 Hz** (formato standard richiesto dai modelli STT).
-5. **Fallback Strategy:** Se `MediaCodec` restituisce un errore di parsing/decodifica, l'operazione viene delegata a `FFmpegKit` per una conversione via codice C/C++.
+5. **Errori:** se Android non sa leggere il file, `UnsupportedAudioException` diventa un messaggio comprensibile nel foglio e nella notifica. La causa tecnica resta nel log.
 
 *Per la specifica dettagliata della pipeline audio, fare riferimento a [audio_pipeline_specs.md](specs/audio_pipeline_specs.md).*
 
@@ -33,37 +33,41 @@
   * Consente l'elaborazione progressiva e riduce il picco di allocazione RAM.
   * Fornisce feedback temporali frequenti per la barra di progresso nella notifica e nella UI.
 * **Gestione Memoria RAM (Single-Model Constraint & JNI Release):**
-  * Un solo modello caricato in memoria C++/JNI alla volta.
-  * Invocazione esplicita di `release()` / `destroy()` prima del cambio modello e alla chiusura del servizio per liberare le risorse nativo-C++ e prevenire Out-Of-Memory (OOM) (Issue #15).
-  * Il calcolo della RAM libera del dispositivo assegna un badge visivo **Verde** ai modelli compatibili nel catalogo.
+  * Un solo modello caricato in memoria C++/JNI alla volta: `release()` libera il precedente prima di un cambio (Issue #15).
+  * Il modello resta in memoria per 2 minuti dopo l'ultima trascrizione, così i vocali successivi partono subito. Viene liberato prima se il sistema chiede memoria.
 
 *Per la specifica dell'integrazione JNI e calcolo RAM, fare riferimento a [sherpa_onnx_implementation_specs.md](specs/sherpa_onnx_implementation_specs.md).*
 
 ---
 
 ## 2.3. Trascrizione in Background (`TranscriptionService`)
-* **Service Type:** `ForegroundService` (con tipo `shortService` o `dataSync` in base all'API level Android).
+* **Chi fa il lavoro:** `TranscriptionSession` (una per processo, in `core/session`) tiene la coda delle richieste e le esegue una alla volta. Foglio e servizio osservano lo stesso stato. Una richiesta fallita si può ripetere (`retry`) finché il suo audio esiste.
+* **Ruolo del servizio:** `TranscriptionService` tiene il processo in primo piano finché c'è lavoro e mostra la notifica. Non ha uno stato proprio.
+* **Service Type:** `mediaProcessing` da Android 15, `dataSync` prima.
 * **Notifica di Sistema:**
-  * Mostra titolo "Trascrizione in corso...", percentuale avanzamento (0-100%) e pulsante "Annulla" (`ACTION_CANCEL`, Issue #12).
-  * A completamento, la notifica si aggiorna in "Trascrizione completata" con azione rapida "Copia testo" o "Apri".
-* **Scollegamento dalla UI:** Se la `BottomSheet` viene chiusa, il `TranscriptionService` continua la sua esecuzione senza perdite di stato.
+  * Durante il lavoro: "Trascrizione in corso", percentuale e pulsante "Annulla" (`ACTION_CANCEL`, Issue #12).
+  * Alla fine: il testo e l'azione "Apri". Se il risultato è già stato visto nel foglio, la notifica non compare. Nella schermata di blocco il testo non si vede.
+  * Con più vocali e il foglio chiuso, la notifica finale riguarda solo l'ultimo.
+  * Il permesso per le notifiche si chiede una volta sola, quando serve: al primo download di un modello o dal foglio (`NotificationPermission`).
+* **Scollegamento dalla UI:** se il foglio viene chiuso, la trascrizione continua.
 
 ---
 
 ## 2.4. Interfaccia Utente (Jetpack Compose & Material 3)
-* **Theme:** Dynamic Colors (Material You) + AMOLED Dark Mode (Issue #18).
-* **Activity:** `TransparentShareActivity` (tema `Theme.Transparent` / `Theme.Material3.DayNight.NoActionBar`).
-* **Componenti UI principale:** `ModalBottomSheetLayout` con:
-  * Anteprima stato (Loading / Progress Bar / Risultato).
-  * Pulsanti d'azione rapida: *Copia negli appunti*, *Ricondividi testo*, *Riproduci audio originale* (Issue #11).
-  * Suggerimento modello iniziale basato su RAM libera (Onboarding "Smart Default" & badge verdi, Issue #17).
+* **Theme:** Dynamic Colors (Material You) + AMOLED Dark Mode (Issue #18). Senza colori dinamici la palette parte dal verde del logo. Tema e colori scelti nelle impostazioni stanno in `Appearance`; da Android 12 il tema viene comunicato anche al sistema (`setApplicationNightMode`), che lo applica dall'avvio.
+* **Activity:** `TransparentShareActivity` (tema `Theme.TLDL.Transparent`).
+* **Componenti UI principale:** `ModalBottomSheet` con:
+  * Uno stato per ogni momento (`SheetUiState`): attesa, preparazione, trascrizione, testo, nessun parlato, nessun modello, errore, annullata.
+  * Pulsanti d'azione rapida: *Copia*, *Condividi*, player dell'audio originale (Issue #11).
+  * Con più vocali: posizione, riepilogo, frecce e "Annulla tutti" (`ShareBatch`, #146).
+  * Senza un modello: "Scegli modello" apre le impostazioni e al ritorno la trascrizione parte da sola.
 
 ---
 
 ## 2.5. Storage & Privacy Layer (`HistoryRepository`)
-* **Default (RAM Cache):** `SessionMemoryStore` conserva gli ultimi testi trascritti solo in RAM finché il processo resta in vita.
+* **Default (RAM Cache):** `HistoryRepository` conserva i testi trascritti solo in RAM finché il processo resta in vita. Attivando la cronologia vengono salvati.
 * **Opt-In (Local History):**
-  * Interruttore nelle Impostazioni: "Salva cronologia locale".
+  * Interruttore nelle Impostazioni: "Salva la cronologia". Disattivandolo si sceglie se eliminare le trascrizioni salvate o tenerle da parte.
   * Se abilitato, i dati vengono persistiti in `AppDatabase` (Room) cifrato con **SQLCipher** / **Encrypted DB** tramite chiavi gestite dall'**Android KeyStore (AES-256)** (Issue #8).
   * Zero invio di dati all'esterno; zero analytics.
 * **Chiave del database (#124):** la passphrase SQLCipher (32 byte casuali) è salvata in `tldl_keystore_prefs`, cifrata AES-GCM con una chiave dell'Android KeyStore (`DatabaseKeyManager`, `AndroidKeyStoreCipher`). Non viene mai usata una passphrase che non sia stata salvata, e l'apertura ha tre esiti espliciti:
@@ -76,9 +80,17 @@
 
 ## 2.6. Pre-Processing VAD & Post-Processing Formattazione
 * **VAD Trimming:** Silero VAD (`silero_vad.onnx` negli asset) filtra il silenzio e raggruppa il parlato in blocchi da al massimo 28 s prima dell'elaborazione STT (#157).
-* **Text Formatting:** cleaner a regole opzionale (`TextCleaner`) che toglie le esitazioni e sistema spazi e maiuscole. I modelli di punteggiatura e SmolLM sono stati ritirati (#132, #133).
+* **Text Formatting:** cleaner a regole opzionale (`TextCleaner`) che toglie le esitazioni e sistema spazi e maiuscole, solo con la lingua impostata su italiano (`canCleanText`). I modelli di punteggiatura e SmolLM sono stati ritirati (#132, #133).
 
 *Per la specifica completa dei moduli VAD e formattazione, fare riferimento a [vad_postprocessing_specs.md](specs/vad_postprocessing_specs.md).*
+
+---
+
+## 2.7. Download dei modelli (`ModelDownloadWorker`)
+* **Un lavoro WorkManager per modello**, unico (`KEEP`): chiederlo di nuovo non fa ripartire un download in corso, e l'avanzamento si vede anche dopo aver riaperto l'app.
+* **Ripresa (#136):** ogni file si scarica in un `.tmp` e riprende con una richiesta HTTP `Range`. Compare con il suo nome solo quando è completo. Se la rete o il server falliscono si riprova, fino a 6 tentativi con attese crescenti.
+* **Rete:** senza Wi-Fi l'app chiede conferma e mostra il peso del modello.
+* **Annullamento:** ferma il lavoro ed elimina i file parziali.
 
 ---
 

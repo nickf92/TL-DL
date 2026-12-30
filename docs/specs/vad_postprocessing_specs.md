@@ -1,82 +1,58 @@
-# Specifica Tecnica: Pre-Processing VAD e Post-Processing Formattazione
+# Specifica Tecnica: Pre-Processing VAD e Post-Processing del Testo
 
 **Modulo:** `it.tldl.app.core.stt`  
-**Data:** 22 Luglio 2026  
-**Stato:** Approvato (Preparazione Issue #9)
+**Aggiornata:** 30 dicembre 2026
 
 ---
 
-## 1. Introduzione e Motivazione
+## 1. Motivazione
 
-Nei contesti di trascrizione vocale *on-device*, i messaggi audio reali presentano spesso periodi prolungati di silenzio, rumore di fondo o esitazioni della voce. 
-Inoltre, i modelli STT più leggeri possono produrre testo "crudo" privo di maiuscole appropriate o punteggiatura corretta.
-
-Questa specifica descrive l'architettura dei moduli di **Pre-Processing (Voice Activity Detection)** e **Post-Processing (Text Formatting)** integrati nel `TranscriptionPipeline`.
-
----
-
-## 2. Architettura della Pipeline Completa
+I vocali reali contengono silenzi, rumore di fondo ed esitazioni. Il silenzio fa perdere tempo al motore STT e può portare Whisper a inventare frasi. `TranscriptionPipeline` lo elimina prima del riconoscimento e, se richiesto, pulisce il testo dopo.
 
 ```
-[Audio File (OPUS/M4A)] 
-           │
-           ▼
-┌───────────────────────┐
-│     AudioProcessor    │ ───► Converte in PCM 16kHz Mono 16-bit
-└──────────┬────────────┘
-           │
-           ▼
-┌───────────────────────┐
-│   Silero VAD (Opt)    │ ───► Rimuove i blocchi PCM di silenzio
-└──────────┬────────────┘
-           │
-           ▼
-┌───────────────────────┐
-│ SpeechToTextEngine    │ ───► Genera il testo crudo (Raw Text)
-└──────────┬────────────┘
-           │
-           ▼
-┌───────────────────────┐
-│ TextCleanerEngine     │ ───► Applica regex/regole di formattazione,
-└──────────┬────────────┘      punteggiatura e maiuscole
-           │
-           ▼
-[Testo Trascritti & Formattato]
+ Vocale condiviso
+        |
+        v
+ AudioProcessor ------> blocchi PCM 16 kHz mono
+        |
+        v
+ Silero VAD ----------> solo il parlato, in blocchi da al massimo 28 s
+        |
+        v
+ SpeechToTextEngine --> testo riconosciuto
+        |
+        v
+ TextCleaner ---------> testo pulito (opzionale, solo italiano)
 ```
 
 ---
 
-## 3. Pre-Processing: Voice Activity Detection (VAD)
+## 2. Voice Activity Detection (VAD)
 
-L'integrazione di **Silero VAD** (o motore VAD compatibile C++/ONNX) permette di filtrare i campioni audio prima di passarli a `sherpa-onnx`.
+**Silero VAD** (`silero_vad.onnx`, incluso negli asset) gira dentro `SherpaOnnxEngine` ed è sempre attivo, per Whisper e Parakeet. Non ci sono impostazioni per l'utente.
 
-### Vantaggi Prestazionali
-- **Velocità:** Salta la decodifica STT (molto onerosa in termini di calcolo) sui segmenti di silenzio.
-- **Accuratezza:** Riduce le allucinazioni del testo (comuni nei modelli Whisper su tracce audio silenziose).
+| Parametro | Valore |
+| :--- | :--- |
+| Soglia del parlato | 0,5 |
+| Silenzio minimo tra due segmenti | 0,5 s |
+| Parlato minimo | 0,25 s |
+| Segmento massimo | 20 s |
 
-### Livelli di Aggressività nelle Impostazioni Sperimentali
+`StreamingChunker` unisce i segmenti in blocchi da al massimo 28 s, sotto la finestra di 30 s di Whisper, con 0,2 s di silenzio tra l'uno e l'altro. Così nessuna parola viene tagliata a metà.
 
-1. **Disattivato (Default):** Passa l'intero stream PCM a `sherpa-onnx`.
-2. **Conservativo:** Rimuove i segmenti di silenzio superiori a `750 ms`.
-3. **Aggressivo:** Rimuove i segmenti di silenzio superiori a `300 ms` e applica un filtro sui rumori ad alta frequenza.
-
----
-
-## 4. Post-Processing: Formattazione del Testo (`TextCleanerEngine`)
-
-Il modulo `TextCleanerEngine` elabora il testo generato da `SpeechToTextEngine` applicando una serie di trasformatori regolari e deterministici:
-
-1. **Ripristino Maiuscole (`CapitalizationTransformer`):**
-   - Garantisce la maiuscola all'inizio di ogni frase (dopo `.`, `?`, `!`).
-2. **Normalizzazione Spazi e Punteggiatura (`PunctuationCleaner`):**
-   - Rimuove spazi multipli prima della punteggiatura (`ciao , come stai ?` -> `ciao, come stai?`).
-   - Normalizza punti sospensivi (`...`).
-3. **Rimozione Filler Words (Opzionale):**
-   - Filtraggio di esitazioni comuni (es. "ehm", "mmm", "ah").
+*Pianificati nel [PRD](../PRD.md), non implementati:* livelli di aggressività a scelta dell'utente.
 
 ---
 
-## 5. Requisiti di Sicurezza e Prestazioni
+## 3. Pulizia del testo (`TextCleaner`)
 
-- **Esecuzione In-Memory:** Sia il VAD che il `TextCleanerEngine` operano interamente in RAM senza allocazioni persistenti su disco.
-- **Isolamento Moduli:** Qualsiasi eccezione sollevata da `TextCleanerEngine` o VAD viene catturata in sicurezza, restituendo il testo crudo generato dal motore STT senza interrompere l'esperienza utente.
+È disattivata finché l'utente non la attiva nelle impostazioni. Funziona solo se la lingua dei vocali è l'italiano (`canCleanText`): con un'altra lingua, o con il rilevamento automatico, la voce nelle impostazioni è disattivata.
+
+Applica regole fisse, nell'ordine:
+
+1. **Esitazioni:** toglie solo i suoni senza significato ("ehm", "uhm", "mmm"). Parole come "tipo" o "cioè" restano (#132).
+2. **Spazi e punteggiatura:** `ciao , come stai ?` diventa `ciao, come stai?`. Puntini di sospensione, indirizzi web ed email restano intatti.
+3. **Maiuscole:** all'inizio di ogni frase.
+4. **Spazi doppi:** ridotti a uno.
+
+La punteggiatura vera e propria la producono già Whisper e Parakeet. I modelli dedicati (punteggiatura e SmolLM) sono stati ritirati (#133).

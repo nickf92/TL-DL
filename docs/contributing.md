@@ -8,8 +8,8 @@ Grazie per l'interesse a contribuire a **TL;DL**! Questa guida fornisce tutte le
 
 Per compilare ed eseguire TL;DL sul tuo sistema locale sono necessari:
 
-* **Android Studio:** Ladybug (2024.2.1) o versione più recente.
-* **JDK:** Java Development Kit version 17 (configurato come Gradle JDK).
+* **Android Studio:** una versione che supporti l'Android Gradle Plugin 9.3.
+* **JDK:** versione 17 o successiva per avviare Gradle. Il daemon usa la 21, indicata in `gradle/gradle-daemon-jvm.properties`, e la scarica da solo se manca.
 * **Android SDK:** Compile SDK 37.1, Target SDK 36, API 26 (Android 8.0) come Min SDK.
 * **NDK e CMake non servono:** `sherpa-onnx` e SQLCipher arrivano come librerie precompilate.
 
@@ -24,7 +24,7 @@ cd TL-DR
 ./gradlew assembleDebug
 
 # 3. Esegui la suite di test unitari
-./gradlew test
+./gradlew testDebugUnitTest
 ```
 
 ---
@@ -37,17 +37,20 @@ TL;DL è strutturato seguendo l'architettura **MVVM (Model-View-ViewModel)** pul
 
 ```
 it.tldl.app/
-├── MainActivity.kt               # Entrypoint UI principale dell'applicazione
+├── MainActivity.kt               # Home, cronologia e impostazioni
 ├── TransparentShareActivity.kt   # Activity trasparente attivata dallo Share Intent
 ├── core/
 │   ├── audio/                    # Pipeline decodifica audio (MediaCodec, in streaming)
 │   ├── database/                 # Persistenza cifrata (Room, SQLCipher, KeyStore)
-│   ├── service/                  # ForegroundService per elaborazione in background
-│   └── stt/                      # Motore STT (sherpa-onnx JNI, RamCalculator, Tokenizer)
+│   ├── service/                  # ForegroundService e notifiche della trascrizione
+│   ├── session/                  # Coda delle trascrizioni, condivisa da foglio e servizio
+│   └── stt/                      # Motore STT (sherpa-onnx), VAD, modelli e download, pulizia del testo
 └── ui/
     ├── SettingsViewModel.kt      # ViewModel per le impostazioni e lo stato dei modelli
     ├── TranscriptionBottomSheet.kt # Interfaccia Compose in sovraimpressione
-    └── theme/                    # Tema Material 3, Dynamic Colors e AMOLED Dark
+    ├── HistoryHome.kt            # Parti della home e della cronologia
+    ├── SettingsParts.kt          # Parti delle impostazioni
+    └── theme/                    # Tema Material 3, colori e scelte dell'utente (Appearance)
 ```
 
 ### Pattern e Regole Architetturali
@@ -58,7 +61,8 @@ it.tldl.app/
    - `AudioDecoder`: Interfaccia Kotlin per decodificatori audio (`MediaCodecAudioDecoder`).
 3. **Single-Model RAM Constraint:**
    - Un solo modello STT caricato in memoria nativa C++/JNI alla volta.
-   - È obbligatorio chiamare `release()` / `destroy()` sul motore precedente prima di caricare un nuovo modello per prevenire Out-Of-Memory (OOM).
+   - È obbligatorio chiamare `release()` sul motore precedente prima di caricare un nuovo modello per prevenire Out-Of-Memory (OOM).
+4. **Testi dell'interfaccia in `res/values/strings.xml`:** niente testi scritti nei composable o nelle activity; lo controlla `NoHardcodedUiTextTest`. Fanno eccezione i testi costruiti dai dati e quelli del servizio (`NotificationContent.kt`).
 
 ---
 
@@ -68,12 +72,18 @@ Il progetto adotta un approccio **Test-Driven Development (TDD)** per garantire 
 
 ### Organizzazione dei Test (`app/src/test/java/it/tldl/app/`)
 
+I test seguono gli stessi package del codice. I principali:
+
 - **`AudioProcessorTest.kt`**: Verifica la scelta del decoder, l'errore "Formato audio non supportato" e che l'annullamento non faccia partire un altro decoder.
-- **`MediaCodecAudioDecoderTest.kt`**: Test di estrazione e conversion PCM mono @ 16kHz.
-- **`RamCalculatorTest.kt`**: Verifica l'algoritmo di raccomandazione del modello e assegnazione dei badge visivi verdi in base alla RAM libera.
+- **`MediaCodecAudioDecoderTest.kt`**: Test di estrazione e conversione PCM mono @ 16kHz.
+- **`RamCalculatorTest.kt`**: Verifica quale modello viene scelto e quali sono adatti al telefono.
+- **`TranscriptionPipelineTest.kt`**: Verifica il percorso dall'audio al testo, con un motore finto.
+- **`FileDownloadTest.kt`**: Verifica download, ripresa ed errori con un server locale.
+- **`TranscriptionSessionTest.kt`**: Verifica coda, annullamento, nuovo tentativo e vita dell'audio.
 - **`TranscriptionServiceTest.kt`**: Test del ciclo di vita del Foreground Service e notifica.
 - **`HistoryRepositoryTest.kt`**: Verifica del salvataggio opt-in su Room DB cifrato.
-- **`TranscriptionUiStateTest.kt` / `ModelItemStateTest.kt` / `ThemeColorSchemeTest.kt`**: Test dello stato UI Compose e temi Material You / AMOLED.
+- **`SheetUiStateTest.kt` / `ShareBatchTest.kt` / `ModelItemStateTest.kt`**: Test degli stati del foglio e dei modelli.
+- **`ThemeColorSchemeTest.kt` / `AppearanceTest.kt`**: Test di colori, contrasto e scelte su tema e colori.
 
 ### Esecuzione dei Test
 
