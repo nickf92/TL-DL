@@ -15,7 +15,7 @@
 
 ## 2. Dettaglio Componenti e Flussi di Sistema
 
-### 2.1. Pipeline Audio & Conversione (`AudioProcessor`)
+### 2.1. Pipeline Audio & Conversione (`AudioEngine`)
 1. **Ricezione File:** L'utente invia un file audio (es. `.opus` da WhatsApp, `.m4a` da Telegram, `.mp3`, `.wav`) all'app tramite `ACTION_SEND`, o più file insieme con `ACTION_SEND_MULTIPLE`. `SharedAudioImporter` li copia subito nella cache.
 2. **Estrazione e Parsing:** `MediaExtractor` analizza il contenitore e le tracce audio.
 3. **Decodifica Hardware (`MediaCodec`):** L'audio viene decodificato in streaming PCM raw.

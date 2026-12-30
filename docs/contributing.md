@@ -74,7 +74,7 @@ Il progetto adotta un approccio **Test-Driven Development (TDD)** per garantire 
 
 I test seguono gli stessi package del codice. I principali:
 
-- **`AudioProcessorTest.kt`**: Verifica la scelta del decoder, l'errore "Formato audio non supportato" e che l'annullamento non faccia partire un altro decoder.
+- **`AudioEngineTest.kt`**: Verifica la scelta del decoder, l'errore "Formato audio non supportato" e che l'annullamento non faccia partire un altro decoder.
 - **`MediaCodecAudioDecoderTest.kt`**: Test di estrazione e conversione PCM mono @ 16kHz.
 - **`RamCalculatorTest.kt`**: Verifica quale modello viene scelto e quali sono adatti al telefono.
 - **`TranscriptionPipelineTest.kt`**: Verifica il percorso dall'audio al testo, con un motore finto.

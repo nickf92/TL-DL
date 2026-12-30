@@ -6,6 +6,3 @@ interface TextCleanerEngine {
 
 /** Whether the cleaner works on voice messages in [language]: its rules are tuned for Italian. */
 fun canCleanText(language: String): Boolean = language == "it"
-
-typealias LocalTextCleaner = TextCleaner
-typealias RuleBasedTextCleaner = TextCleaner

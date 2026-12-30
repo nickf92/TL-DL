@@ -1,6 +1,6 @@
 package it.tldl.app.core.stt
 
-import it.tldl.app.core.audio.AudioProcessor
+import it.tldl.app.core.audio.AudioEngine
 import it.tldl.app.core.service.MissingModelException
 import it.tldl.app.core.service.TranscriptionState
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -18,7 +18,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import java.io.File
 
-class FakeAudioProcessor : AudioProcessor() {
+class FakeAudioProcessor : AudioEngine() {
     var decodeCalled = false
     override suspend fun decode(file: File, onTotalSamples: (Long) -> Unit, sink: suspend (ShortArray) -> Unit) {
         decodeCalled = true
@@ -334,7 +334,7 @@ class TranscriptionPipelineTest {
         var sent = 0
         var maxWaiting = 0
         var received = 0L
-        val decoder = object : AudioProcessor() {
+        val decoder = object : AudioEngine() {
             override suspend fun decode(file: File, onTotalSamples: (Long) -> Unit, sink: suspend (ShortArray) -> Unit) {
                 onTotalSamples(blockCount * 4096L)
                 repeat(blockCount) {
@@ -380,7 +380,7 @@ class TranscriptionPipelineTest {
     @Test
     fun `a decoder error stops the transcription with that error`() = runTest {
         installWhisperBase()
-        val decoder = object : AudioProcessor() {
+        val decoder = object : AudioEngine() {
             override suspend fun decode(file: File, onTotalSamples: (Long) -> Unit, sink: suspend (ShortArray) -> Unit) {
                 sink(ShortArray(4096))
                 throw IllegalStateException("file rovinato")
@@ -403,7 +403,7 @@ class TranscriptionPipelineTest {
     @Test
     fun `an engine that stops reading early does not leave the decoder waiting`() = runTest {
         installWhisperBase()
-        val decoder = object : AudioProcessor() {
+        val decoder = object : AudioEngine() {
             override suspend fun decode(file: File, onTotalSamples: (Long) -> Unit, sink: suspend (ShortArray) -> Unit) {
                 repeat(1000) { sink(ShortArray(4096)) }
             }
@@ -430,7 +430,7 @@ class TranscriptionPipelineTest {
     fun `the history gets the real length of the audio`() = runTest {
         installWhisperBase()
         val history = io.mockk.mockk<it.tldl.app.core.database.HistoryRepository>(relaxed = true)
-        val decoder = object : AudioProcessor() {
+        val decoder = object : AudioEngine() {
             override suspend fun decode(file: File, onTotalSamples: (Long) -> Unit, sink: suspend (ShortArray) -> Unit) {
                 // 95 s of audio, though the file declared 100 s.
                 onTotalSamples(100L * 16000)

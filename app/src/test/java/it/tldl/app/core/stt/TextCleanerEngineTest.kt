@@ -5,7 +5,7 @@ import org.junit.Test
 
 class TextCleanerEngineTest {
 
-    private val cleaner = RuleBasedTextCleaner()
+    private val cleaner = TextCleaner()
 
     @Test
     fun testRemovesCommonItalianFillers() {
@@ -56,15 +56,6 @@ class TextCleanerEngineTest {
     fun testHandlesBlankAndEmptyStrings() {
         assertEquals("", cleaner.cleanText(""))
         assertEquals("   ", cleaner.cleanText("   "))
-    }
-
-    @Test
-    fun testLocalTextCleanerAlias() {
-        val localCleaner = LocalTextCleaner()
-        val input = "ehm ciao mmm"
-        val expected = "Ciao"
-        val actual = localCleaner.cleanText(input)
-        assertEquals(expected, actual)
     }
 
     @Test

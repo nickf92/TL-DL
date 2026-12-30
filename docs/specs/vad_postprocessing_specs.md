@@ -13,7 +13,7 @@ I vocali reali contengono silenzi, rumore di fondo ed esitazioni. Il silenzio fa
  Vocale condiviso
         |
         v
- AudioProcessor ------> blocchi PCM 16 kHz mono
+ AudioEngine ---------> blocchi PCM 16 kHz mono
         |
         v
  Silero VAD ----------> solo il parlato, in blocchi da al massimo 28 s
