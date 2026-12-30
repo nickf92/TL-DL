@@ -77,8 +77,7 @@ class TranscriptionPipeline(
                 }
             }
 
-            // The rule-based cleaner is tuned for Italian.
-            val finalResult = if (modelManager.isTextCleanerEnabled() && language == "it") {
+            val finalResult = if (modelManager.isTextCleanerEnabled() && canCleanText(language)) {
                 onProgress(TranscriptionState.Transcribing(98, rawResult))
                 textCleaner.cleanText(rawResult)
             } else {

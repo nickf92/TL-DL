@@ -66,4 +66,9 @@ class TextCleanerEngineTest {
         val actual = localCleaner.cleanText(input)
         assertEquals(expected, actual)
     }
+
+    @Test
+    fun `only Italian text can be cleaned, not another language nor the automatic one`() {
+        assertEquals(listOf("it"), TRANSCRIPTION_LANGUAGES.map { it.first }.filter(::canCleanText))
+    }
 }

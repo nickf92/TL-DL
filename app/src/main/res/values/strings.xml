@@ -88,6 +88,7 @@
     <string name="settings_language">Lingua dei vocali</string>
     <string name="settings_cleaner">Pulizia automatica del testo</string>
     <string name="settings_cleaner_description">Aggiunge la punteggiatura e toglie gli intercalari (ehm, mmm). Solo per l\'italiano.</string>
+    <string name="settings_cleaner_italian_only">Disponibile solo se la lingua dei vocali è Italiano.</string>
     <string name="settings_section_privacy">Privacy</string>
     <string name="settings_history">Salva la cronologia</string>
     <string name="settings_history_description">Le trascrizioni restano solo su questo telefono, cifrate.</string>
