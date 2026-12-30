@@ -44,6 +44,9 @@ android {
 
     buildTypes {
         debug {
+            // Its own package: signed with another key, it could not be installed over a release.
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-debug"
             // x86_64 runs the app on the emulator.
             ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
         }

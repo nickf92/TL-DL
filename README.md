@@ -101,7 +101,7 @@ L'APK compilato sarà disponibile nella directory:
 
 ### APK di debug dalla CI
 
-Ogni build della CI produce due APK installabili senza PC: quello di debug e quello *benchmark* (`tldl-bench`), una release ottimizzata firmata con la chiave di debug, che si installa accanto all'altro.
+Ogni build della CI produce due APK installabili senza PC: quello di debug e quello *benchmark* (`tldl-bench`), una release ottimizzata firmata con la chiave di debug. Si installano entrambi accanto alla versione ufficiale.
 
 - **Pull request:** la CI commenta la PR con i link diretti agli APK (`tldl-debug-pr<N>-<sha>.apk` e `tldl-bench-pr<N>-<sha>.apk`). Serve essere loggati su GitHub; i link scadono dopo 14 giorni.
 - **main:** gli ultimi APK sono sempre nella pre-release [*Debug main*](https://github.com/nickf92/TL-DR/releases/tag/debug-main): [`tldl-debug.apk`](https://github.com/nickf92/TL-DR/releases/download/debug-main/tldl-debug.apk) e [`tldl-bench.apk`](https://github.com/nickf92/TL-DR/releases/download/debug-main/tldl-bench.apk).
