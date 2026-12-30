@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import it.tldl.app.core.database.TranscriptionEntity
 import it.tldl.app.core.stt.ModelInfo
+import it.tldl.app.core.stt.canCleanText
 import it.tldl.app.core.stt.TRANSCRIPTION_LANGUAGES
 import it.tldl.app.ui.copyText
 import it.tldl.app.ui.EmptyHistory
@@ -418,10 +419,15 @@ fun SettingsScreen(
                 )
             }
             item(key = "cleaner_switch") {
+                // With another language it would do nothing. The choice is kept for when Italian is back.
+                val canClean = canCleanText(transcriptionLanguage)
                 SwitchSetting(
                     title = stringResource(R.string.settings_cleaner),
-                    description = stringResource(R.string.settings_cleaner_description),
-                    checked = isCleanerEnabled,
+                    description = stringResource(
+                        if (canClean) R.string.settings_cleaner_description else R.string.settings_cleaner_italian_only
+                    ),
+                    checked = isCleanerEnabled && canClean,
+                    enabled = canClean,
                     onCheckedChange = { viewModel.toggleTextCleaner(it) }
                 )
             }
