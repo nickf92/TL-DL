@@ -94,11 +94,11 @@
     <string name="settings_history_description">Le trascrizioni restano solo su questo telefono, cifrate.</string>
     <string name="settings_section_appearance">Aspetto</string>
     <string name="settings_theme">Tema</string>
-    <string name="settings_theme_system">Come il telefono</string>
+    <string name="settings_theme_system">Sistema</string>
     <string name="settings_theme_light">Chiaro</string>
     <string name="settings_theme_dark">Scuro</string>
     <string name="settings_colors">Colori</string>
-    <string name="settings_colors_phone">Come il telefono</string>
+    <string name="settings_colors_phone">Sistema</string>
     <string name="settings_colors_app">Verde TL;DL</string>
     <string name="settings_section_models">Modelli vocali</string>
     <string name="settings_free_storage">Spazio libero sul telefono: %1$s</string>
