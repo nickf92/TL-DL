@@ -39,9 +39,9 @@ I messaggi vocali nelle app di messaggistica sono comodi da inviare, ma spesso s
 ### Pianificate
 - 📦 Più modelli nel catalogo.
 - 🌐 Traduzione dell'interfaccia, oggi solo in italiano: i testi sono già tutti in `strings.xml`.
-- ☕ Donazioni volontarie ([#13](https://github.com/nickf92/TL-DR/issues/13)).
+- ☕ Donazioni volontarie ([#13](https://github.com/nickf92/TL-DL/issues/13)).
 
-L'elenco completo è nelle [issue aperte](https://github.com/nickf92/TL-DR/issues).
+L'elenco completo è nelle [issue aperte](https://github.com/nickf92/TL-DL/issues).
 
 ---
 
@@ -91,8 +91,8 @@ Non servono NDK né CMake: le librerie native (sherpa-onnx, SQLCipher) arrivano 
 Per clonare il repository e compilare l'APK di debug:
 
 ```bash
-git clone https://github.com/nickf92/TL-DR.git
-cd TL-DR
+git clone https://github.com/nickf92/TL-DL.git
+cd TL-DL
 ./gradlew assembleDebug
 ```
 
@@ -104,7 +104,7 @@ L'APK compilato sarà disponibile nella directory:
 Ogni build della CI produce due APK installabili senza PC: quello di debug e quello *benchmark* (`tldl-bench`), una release ottimizzata firmata con la chiave di debug. Si installano entrambi accanto alla versione ufficiale.
 
 - **Pull request:** la CI commenta la PR con i link diretti agli APK (`tldl-debug-pr<N>-<sha>.apk` e `tldl-bench-pr<N>-<sha>.apk`). Serve essere loggati su GitHub; i link scadono dopo 14 giorni.
-- **main:** gli ultimi APK sono sempre nella pre-release [*Debug main*](https://github.com/nickf92/TL-DR/releases/tag/debug-main): [`tldl-debug.apk`](https://github.com/nickf92/TL-DR/releases/download/debug-main/tldl-debug.apk) e [`tldl-bench.apk`](https://github.com/nickf92/TL-DR/releases/download/debug-main/tldl-bench.apk).
+- **main:** gli ultimi APK sono sempre nella pre-release [*Debug main*](https://github.com/nickf92/TL-DL/releases/tag/debug-main): [`tldl-debug.apk`](https://github.com/nickf92/TL-DL/releases/download/debug-main/tldl-debug.apk) e [`tldl-bench.apk`](https://github.com/nickf92/TL-DL/releases/download/debug-main/tldl-bench.apk).
 
 Tutti gli APK di debug, anche quelli compilati in locale, sono firmati con `app/debug.keystore`, quindi ogni nuova versione si installa sopra la precedente senza disinstallare.
 
@@ -118,7 +118,7 @@ Tutti gli APK di debug, anche quelli compilati in locale, sono firmati con `app/
 - [Specifica Pipeline Audio & Decodifica](docs/specs/audio_pipeline_specs.md)
 - [Specifica Motore STT Sherpa-ONNX & RAM](docs/specs/sherpa_onnx_implementation_specs.md)
 - [Specifica VAD & Post-Processing Formattazione](docs/specs/vad_postprocessing_specs.md)
-- [Issue aperte su GitHub](https://github.com/nickf92/TL-DR/issues)
+- [Issue aperte su GitHub](https://github.com/nickf92/TL-DL/issues)
 
 ---
 

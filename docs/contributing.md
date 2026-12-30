@@ -17,8 +17,8 @@ Per compilare ed eseguire TL;DL sul tuo sistema locale sono necessari:
 
 ```bash
 # 1. Clona il repository
-git clone https://github.com/nickf92/TL-DR.git
-cd TL-DR
+git clone https://github.com/nickf92/TL-DL.git
+cd TL-DL
 
 # 2. Verifica la compilazione del progetto
 ./gradlew assembleDebug

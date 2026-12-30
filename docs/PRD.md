@@ -1,7 +1,7 @@
 # Product Requirements Document (PRD) v2
 **Progetto:** TL;DL - App di Trascrizione Vocale Offline e Privacy-First
 
-> **Nota:** questo documento descrive i requisiti di prodotto, non lo stato attuale. Cosa è già disponibile e cosa è pianificato è nel [README](../README.md#-funzionalità); il lavoro aperto è nelle [issue](https://github.com/nickf92/TL-DR/issues).
+> **Nota:** questo documento descrive i requisiti di prodotto, non lo stato attuale. Cosa è già disponibile e cosa è pianificato è nel [README](../README.md#-funzionalità); il lavoro aperto è nelle [issue](https://github.com/nickf92/TL-DL/issues).
 
 ## 1. Vision e Core Values
 Un'applicazione Android open-source progettata per trascrivere messaggi vocali (da app di messaggistica come WhatsApp, Telegram, ecc.) interamente *on-device*. 

@@ -17,7 +17,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import it.tldl.app.R
 
-private const val SOURCE_CODE_ADDRESS = "github.com/nickf92/TL-DR"
+private const val SOURCE_CODE_ADDRESS = "github.com/nickf92/TL-DL"
 
 /** The last section of the settings: version, source code and licenses. */
 fun LazyListScope.aboutItems(onLicensesClick: () -> Unit) {

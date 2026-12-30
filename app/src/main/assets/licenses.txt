@@ -1,6 +1,6 @@
 TL;DL
 Copyright (C) 2026 nickf92
-Software libero con licenza GNU General Public License, versione 3. Il testo completo è in fondo. Il codice è su https://github.com/nickf92/TL-DR
+Software libero con licenza GNU General Public License, versione 3. Il testo completo è in fondo. Il codice è su https://github.com/nickf92/TL-DL
 
 Modelli che si scaricano dall'app, già convertiti per sherpa-onnx da csukuangfj (https://huggingface.co/csukuangfj):
 
