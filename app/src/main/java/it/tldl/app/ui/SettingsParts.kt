@@ -20,6 +20,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import it.tldl.app.core.stt.ModelInfo
 import it.tldl.app.ui.theme.TLDLTheme
+import androidx.annotation.StringRes
 import java.util.Locale
 
 /** "3,1 GB" or "850 MB": a size as people read it. */
@@ -31,7 +32,8 @@ fun modelSummary(info: ModelInfo): String =
     listOf(info.description, formatMemory(info.sizeMb)).filter { it.isNotBlank() }.joinToString(" · ")
 
 /** Whether the model fits this phone, in words. */
-fun modelFit(isSafe: Boolean): String = if (isSafe) "Adatto al tuo telefono" else "Potrebbe richiedere troppa memoria per questo telefono"
+@StringRes
+fun modelFit(isSafe: Boolean): Int = if (isSafe) R.string.model_fits else R.string.model_too_heavy
 
 /** The title of a group of settings. */
 @Composable
@@ -151,7 +153,7 @@ fun ModelRow(
                     state.isDownloading -> Text(stringResource(R.string.model_downloading, state.downloadProgress))
                     state.isSelected -> Text(stringResource(R.string.model_in_use), color = MaterialTheme.colorScheme.primary)
                     !state.isDownloaded -> Text(
-                        modelFit(state.isSafe),
+                        stringResource(modelFit(state.isSafe)),
                         color = if (state.isSafe) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error
                     )
                 }

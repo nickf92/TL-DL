@@ -1,5 +1,8 @@
 package it.tldl.app.core.service
 
+import android.content.res.Resources
+import it.tldl.app.R
+
 /** Title and text of the transcription notification. [expandable]: long text shown in full. */
 internal data class NotificationContent(
     val title: String,
@@ -7,43 +10,31 @@ internal data class NotificationContent(
     val expandable: Boolean = false,
 )
 
-internal const val TITLE_IN_PROGRESS = "Trascrizione in corso"
-internal const val TITLE_DONE = "Trascrizione completata"
-internal const val TITLE_FAILED = "Trascrizione non riuscita"
-
-// The service's texts stay here and not in strings.xml: the Robolectric tests of the service
-// run without the app's resources.
-internal const val TEXT_WAITING = "In attesa…"
-internal const val TEXT_PREPARING = "Preparo l'audio…"
-internal const val TEXT_TIMED_OUT = "Interrotta: ci voleva troppo tempo"
-/** Errors as the user reads them, in the sheet and in the notification: the technical cause is in the log. */
-internal const val TEXT_AUDIO_UNREADABLE = "Impossibile leggere il vocale. Prova a condividerlo di nuovo."
-internal const val TEXT_AUDIO_UNSUPPORTED = "Il telefono non riesce a leggere questo file audio."
-internal const val TEXT_FAILED = "Qualcosa non ha funzionato durante la trascrizione."
-internal const val ACTION_LABEL_CANCEL = "Annulla"
-internal const val ACTION_LABEL_OPEN = "Apri"
-internal const val CHANNEL_NAME = "Trascrizioni"
-internal const val CHANNEL_DESCRIPTION = "Avanzamento e risultato delle trascrizioni dei vocali"
-
 /** The notification while [state] runs, or null when it is not a progress state. */
-internal fun progressContent(state: TranscriptionState): NotificationContent? = when (state) {
-    TranscriptionState.Queued -> NotificationContent(TITLE_IN_PROGRESS, TEXT_WAITING)
-    TranscriptionState.Decoding -> NotificationContent(TITLE_IN_PROGRESS, TEXT_PREPARING)
-    is TranscriptionState.Transcribing -> NotificationContent(TITLE_IN_PROGRESS, "${state.progress}%")
+internal fun progressContent(resources: Resources, state: TranscriptionState): NotificationContent? = when (state) {
+    TranscriptionState.Queued -> inProgress(resources, resources.getString(R.string.sheet_waiting))
+    TranscriptionState.Decoding -> inProgress(resources, resources.getString(R.string.sheet_preparing))
+    is TranscriptionState.Transcribing -> inProgress(resources, resources.getString(R.string.sheet_percent, state.progress))
     else -> null
 }
+
+private fun inProgress(resources: Resources, text: String) =
+    NotificationContent(resources.getString(R.string.transcription_in_progress_title), text)
 
 /**
  * The notification of a finished request: the app the audio came from as title (the app name
  * is already in the header), the transcription as text. Null when there is no result to show.
  */
-internal fun resultContent(state: TranscriptionState?, sourceApp: String?): NotificationContent? = when (state) {
+internal fun resultContent(resources: Resources, state: TranscriptionState?, sourceApp: String?): NotificationContent? = when (state) {
     is TranscriptionState.Success -> NotificationContent(
-        title = sourceApp?.let { "Vocale da $it" } ?: TITLE_DONE,
-        text = state.text.ifBlank { "Nessun parlato riconosciuto" },
+        title = sourceApp?.let { resources.getString(R.string.voice_message_from, it) }
+            ?: resources.getString(R.string.transcription_done_title),
+        text = state.text.ifBlank { resources.getString(R.string.sheet_no_speech_title) },
         expandable = true,
     )
-    is TranscriptionState.Error -> NotificationContent(TITLE_FAILED, state.message)
+    is TranscriptionState.Error -> NotificationContent(
+        resources.getString(R.string.sheet_failed_title), resources.getString(state.message)
+    )
     else -> null
 }
 

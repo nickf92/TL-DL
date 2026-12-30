@@ -21,7 +21,7 @@ object ShareShortcuts {
 
     internal fun publish(context: Context, icon: IconCompat) {
         val shortcut = ShortcutInfoCompat.Builder(context, SHORTCUT_ID)
-            .setShortLabel("Trascrivi")
+            .setShortLabel(context.getString(R.string.shortcut_transcribe))
             .setIcon(icon)
             // Used only when the shortcut is opened outside the share sheet.
             .setIntent(Intent(context, MainActivity::class.java).setAction(Intent.ACTION_MAIN))

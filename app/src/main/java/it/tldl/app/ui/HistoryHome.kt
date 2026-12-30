@@ -1,5 +1,6 @@
 package it.tldl.app.ui
 
+import android.content.res.Resources
 import it.tldl.app.R
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.*
@@ -11,6 +12,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -65,15 +67,20 @@ private val DAY_MONTH_YEAR = DateTimeFormatter.ofPattern("d MMM yyyy", ITALIAN)
  * When a transcription was made, as people say it: "Oggi 15:46", "Ieri 9:05",
  * "Lunedì 18:30" within the week, then "12 dic 15:46", and "12 dic 2025" in another year.
  */
-fun historyDate(timestampMs: Long, nowMs: Long, zone: ZoneId = ZoneId.systemDefault()): String {
+fun historyDate(
+    resources: Resources,
+    timestampMs: Long,
+    nowMs: Long,
+    zone: ZoneId = ZoneId.systemDefault(),
+): String {
     val time = Instant.ofEpochMilli(timestampMs).atZone(zone)
     val today = Instant.ofEpochMilli(nowMs).atZone(zone).toLocalDate()
     val day: LocalDate = time.toLocalDate()
     val daysAgo = ChronoUnit.DAYS.between(day, today)
     val hour = time.format(TIME)
     return when {
-        daysAgo == 0L -> "Oggi $hour"
-        daysAgo == 1L -> "Ieri $hour"
+        daysAgo == 0L -> resources.getString(R.string.date_today, hour)
+        daysAgo == 1L -> resources.getString(R.string.date_yesterday, hour)
         daysAgo in 2..6 -> "${time.format(WEEKDAY).replaceFirstChar { it.uppercase(ITALIAN) }} $hour"
         day.year == today.year -> "${time.format(DAY_MONTH)} $hour"
         else -> time.format(DAY_MONTH_YEAR)
@@ -85,11 +92,11 @@ fun historyDuration(seconds: Int): String =
     String.format(Locale.ROOT, "%d:%02d", seconds / 60, seconds % 60)
 
 /** Under the date of an opened transcription: "0:47 · 82 parole". */
-fun historyDetailSubtitle(durationSeconds: Int, text: String): String {
+fun historyDetailSubtitle(resources: Resources, durationSeconds: Int, text: String): String {
     val words = text.trim().split(Regex("\\s+")).count { it.isNotEmpty() }
     return listOfNotNull(
         historyDuration(durationSeconds).takeIf { durationSeconds > 0 },
-        if (words == 1) "1 parola" else "$words parole",
+        resources.getQuantityString(R.plurals.word_count, words, words),
     ).joinToString(" · ")
 }
 
@@ -104,7 +111,8 @@ fun HistoryItemCard(
     onDeleteClick: (TranscriptionEntity) -> Unit
 ) {
     var isMenuOpen by remember { mutableStateOf(false) }
-    val date = remember(item.timestampMs, nowMs) { historyDate(item.timestampMs, nowMs) }
+    val resources = LocalResources.current
+    val date = remember(resources, item.timestampMs, nowMs) { historyDate(resources, item.timestampMs, nowMs) }
     val hasText = item.transcribedText.isNotBlank()
 
     Card(

@@ -4,10 +4,16 @@ import it.tldl.app.core.database.HistoryAvailability
 import it.tldl.app.core.database.TranscriptionEntity
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import java.time.LocalDateTime
 import java.time.ZoneId
 
+@RunWith(RobolectricTestRunner::class)
 class HistoryHomeTest {
+
+    private val resources = RuntimeEnvironment.getApplication().resources
 
     private val rome = ZoneId.of("Europe/Rome")
     private fun at(year: Int, month: Int, day: Int, hour: Int, minute: Int) =
@@ -18,22 +24,22 @@ class HistoryHomeTest {
 
     @Test
     fun `today and yesterday are said in words`() {
-        assertEquals("Oggi 15:46", historyDate(at(2026, 12, 15, 15, 46), now, rome))
-        assertEquals("Oggi 00:05", historyDate(at(2026, 12, 15, 0, 5), now, rome))
-        assertEquals("Ieri 23:59", historyDate(at(2026, 12, 14, 23, 59), now, rome))
+        assertEquals("Oggi 15:46", historyDate(resources, at(2026, 12, 15, 15, 46), now, rome))
+        assertEquals("Oggi 00:05", historyDate(resources, at(2026, 12, 15, 0, 5), now, rome))
+        assertEquals("Ieri 23:59", historyDate(resources, at(2026, 12, 14, 23, 59), now, rome))
     }
 
     @Test
     fun `within the week the weekday is enough`() {
-        assertEquals("Sabato 09:30", historyDate(at(2026, 12, 12, 9, 30), now, rome))
-        assertEquals("Mercoledì 18:00", historyDate(at(2026, 12, 9, 18, 0), now, rome))
+        assertEquals("Sabato 09:30", historyDate(resources, at(2026, 12, 12, 9, 30), now, rome))
+        assertEquals("Mercoledì 18:00", historyDate(resources, at(2026, 12, 9, 18, 0), now, rome))
     }
 
     @Test
     fun `older dates show day and month, and the year only when it differs`() {
-        assertEquals("8 dic 18:00", historyDate(at(2026, 12, 8, 18, 0), now, rome))
-        assertEquals("3 gen 10:00", historyDate(at(2026, 1, 3, 10, 0), now, rome))
-        assertEquals("25 dic 2025", historyDate(at(2025, 12, 25, 14, 2), now, rome))
+        assertEquals("8 dic 18:00", historyDate(resources, at(2026, 12, 8, 18, 0), now, rome))
+        assertEquals("3 gen 10:00", historyDate(resources, at(2026, 1, 3, 10, 0), now, rome))
+        assertEquals("25 dic 2025", historyDate(resources, at(2025, 12, 25, 14, 2), now, rome))
     }
 
     @Test
@@ -76,8 +82,8 @@ class HistoryHomeTest {
 
     @Test
     fun `the opened transcription shows its length and words`() {
-        assertEquals("0:47 · 12 parole", historyDetailSubtitle(47, "Ciao! Domani alle sei non riesco a passare, ho una riunione lunga"))
-        assertEquals("1 parola", historyDetailSubtitle(0, " Ciao "))
-        assertEquals("0:03 · 0 parole", historyDetailSubtitle(3, ""))
+        assertEquals("0:47 · 12 parole", historyDetailSubtitle(resources, 47, "Ciao! Domani alle sei non riesco a passare, ho una riunione lunga"))
+        assertEquals("1 parola", historyDetailSubtitle(resources, 0, " Ciao "))
+        assertEquals("0:03 · 0 parole", historyDetailSubtitle(resources, 3, ""))
     }
 }

@@ -1,11 +1,9 @@
 package it.tldl.app.core.session
 
+import it.tldl.app.R
 import it.tldl.app.core.service.ErrorReason
 import it.tldl.app.core.service.MissingModelException
 import it.tldl.app.core.audio.UnsupportedAudioException
-import it.tldl.app.core.service.TEXT_AUDIO_UNREADABLE
-import it.tldl.app.core.service.TEXT_AUDIO_UNSUPPORTED
-import it.tldl.app.core.service.TEXT_FAILED
 import it.tldl.app.core.service.TranscriptionState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -163,7 +161,7 @@ class TranscriptionSession(
     private suspend fun run(request: Request) {
         val audio = try {
             request.import.await().getOrElse {
-                setState(request, TranscriptionState.Error(TEXT_AUDIO_UNREADABLE, ErrorReason.UNREADABLE_AUDIO))
+                setState(request, TranscriptionState.Error(R.string.error_audio_unreadable, ErrorReason.UNREADABLE_AUDIO))
                 null
             }
         } catch (e: CancellationException) {
@@ -186,7 +184,7 @@ class TranscriptionSession(
             _current.value = null
         }
         if (!request.state.value.isTerminal) {
-            setState(request, TranscriptionState.Error(TEXT_FAILED))
+            setState(request, TranscriptionState.Error(R.string.error_transcription))
         }
         updateBusy()
     }
@@ -199,9 +197,9 @@ class TranscriptionSession(
         } catch (t: Throwable) {
             // Also a native library that fails to load: the request ends, the session goes on.
             setState(request, when (t) {
-                is MissingModelException -> TranscriptionState.Error(t.message ?: TEXT_FAILED, ErrorReason.NO_MODEL)
-                is UnsupportedAudioException -> TranscriptionState.Error(TEXT_AUDIO_UNSUPPORTED, ErrorReason.UNREADABLE_AUDIO)
-                else -> TranscriptionState.Error(TEXT_FAILED)
+                is MissingModelException -> TranscriptionState.Error(R.string.error_no_model, ErrorReason.NO_MODEL)
+                is UnsupportedAudioException -> TranscriptionState.Error(R.string.error_audio_unsupported, ErrorReason.UNREADABLE_AUDIO)
+                else -> TranscriptionState.Error(R.string.error_transcription)
             })
         }
     }

@@ -1,16 +1,23 @@
 package it.tldl.app.core.service
 
+import it.tldl.app.R
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 
+@RunWith(RobolectricTestRunner::class)
 class NotificationContentTest {
+
+    private val resources = RuntimeEnvironment.getApplication().resources
 
     @Test
     fun `a result shows the source app as title and the transcription as text`() {
-        val content = resultContent(TranscriptionState.Success("Ci vediamo alle otto"), "WhatsApp")!!
+        val content = resultContent(resources, TranscriptionState.Success("Ci vediamo alle otto"), "WhatsApp")!!
 
         assertEquals("Vocale da WhatsApp", content.title)
         assertEquals("Ci vediamo alle otto", content.text)
@@ -19,36 +26,36 @@ class NotificationContentTest {
 
     @Test
     fun `without a known source the title says the transcription is done`() {
-        val content = resultContent(TranscriptionState.Success("ciao"), null)!!
+        val content = resultContent(resources, TranscriptionState.Success("ciao"), null)!!
 
-        assertEquals(TITLE_DONE, content.title)
+        assertEquals("Trascrizione completata", content.title)
     }
 
     @Test
     fun `an empty transcription says no speech was found`() {
-        assertEquals("Nessun parlato riconosciuto", resultContent(TranscriptionState.Success(" "), null)!!.text)
+        assertEquals("Nessun parlato riconosciuto", resultContent(resources, TranscriptionState.Success(" "), null)!!.text)
     }
 
     @Test
     fun `an error shows its message`() {
-        val content = resultContent(TranscriptionState.Error("Nessun modello scaricato"), "Telegram")!!
+        val content = resultContent(resources, TranscriptionState.Error(R.string.error_audio_unsupported), "Telegram")!!
 
-        assertEquals(TITLE_FAILED, content.title)
-        assertEquals("Nessun modello scaricato", content.text)
+        assertEquals("Trascrizione non riuscita", content.title)
+        assertEquals("Il telefono non riesce a leggere questo file audio.", content.text)
         assertFalse(content.expandable)
     }
 
     @Test
     fun `a cancelled request has no result notification`() {
-        assertNull(resultContent(TranscriptionState.Cancelled, "WhatsApp"))
-        assertNull(resultContent(null, null))
+        assertNull(resultContent(resources, TranscriptionState.Cancelled, "WhatsApp"))
+        assertNull(resultContent(resources, null, null))
     }
 
     @Test
     fun `progress keeps a generic title`() {
-        assertEquals(TITLE_IN_PROGRESS, progressContent(TranscriptionState.Decoding)!!.title)
-        assertEquals("40%", progressContent(TranscriptionState.Transcribing(40, "testo"))!!.text)
-        assertNull(progressContent(TranscriptionState.Success("x")))
+        assertEquals("Trascrizione in corso", progressContent(resources, TranscriptionState.Decoding)!!.title)
+        assertEquals("40%", progressContent(resources, TranscriptionState.Transcribing(40, "testo"))!!.text)
+        assertNull(progressContent(resources, TranscriptionState.Success("x")))
     }
 
     @Test

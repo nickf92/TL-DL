@@ -34,6 +34,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -363,7 +364,7 @@ fun SettingsScreen(
     if (isLanguageDialogOpen) {
         SingleChoiceDialog(
             title = stringResource(R.string.settings_language),
-            options = TRANSCRIPTION_LANGUAGES,
+            options = TRANSCRIPTION_LANGUAGES.map { (code, name) -> code to stringResource(name) },
             selected = transcriptionLanguage,
             onSelect = {
                 viewModel.setTranscriptionLanguage(it)
@@ -483,7 +484,7 @@ fun SettingsScreen(
             item(key = "transcription_language") {
                 ValueSetting(
                     title = stringResource(R.string.settings_language),
-                    value = TRANSCRIPTION_LANGUAGES.firstOrNull { it.first == transcriptionLanguage }?.second
+                    value = TRANSCRIPTION_LANGUAGES.firstOrNull { it.first == transcriptionLanguage }?.let { stringResource(it.second) }
                         ?: transcriptionLanguage,
                     onClick = { isLanguageDialogOpen = true }
                 )
@@ -700,8 +701,8 @@ fun HistoryScreen(
             containerColor = MaterialTheme.colorScheme.surface
         ) {
             TranscriptionSheetContent(
-                title = historyDate(item.timestampMs, nowMs),
-                subtitle = historyDetailSubtitle(item.durationSeconds, item.transcribedText),
+                title = historyDate(LocalResources.current, item.timestampMs, nowMs),
+                subtitle = historyDetailSubtitle(LocalResources.current, item.durationSeconds, item.transcribedText),
                 uiState = sheetUiState(TranscriptionState.Success(item.transcribedText)),
                 playback = SheetPlayback(),
                 // The sheet confirms the copy where Android does not.
