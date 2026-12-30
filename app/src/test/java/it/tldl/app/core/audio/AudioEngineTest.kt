@@ -6,7 +6,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
-class AudioProcessorTest {
+class AudioEngineTest {
 
     private class MockPrimaryDecoder(val succeed: Boolean) : AudioDecoder {
         override fun canDecode(file: File): Boolean = succeed
@@ -24,10 +24,10 @@ class AudioProcessorTest {
     }
 
     @Test
-    fun testAudioProcessorUsesPrimaryDecoderWhenSupported() = runTest {
+    fun testAudioEngineUsesPrimaryDecoderWhenSupported() = runTest {
         val primary = MockPrimaryDecoder(succeed = true)
         val fallback = MockFallbackDecoder()
-        val processor = AudioProcessor(primary, fallback)
+        val processor = AudioEngine(primary, fallback)
 
         val tempFile = File.createTempFile("test_voice", ".opus")
         val result = processor.processAudioFile(tempFile)
@@ -43,10 +43,10 @@ class AudioProcessorTest {
     }
 
     @Test
-    fun testAudioProcessorUsesFallbackDecoderWhenPrimaryFails() = runTest {
+    fun testAudioEngineUsesFallbackDecoderWhenPrimaryFails() = runTest {
         val primary = MockPrimaryDecoder(succeed = false)
         val fallback = MockFallbackDecoder()
-        val processor = AudioProcessor(primary, fallback)
+        val processor = AudioEngine(primary, fallback)
 
         val tempFile = File.createTempFile("test_voice_custom", ".raw")
         val result = processor.processAudioFile(tempFile)
@@ -57,7 +57,7 @@ class AudioProcessorTest {
     }
 
     @Test
-    fun testAudioProcessorThrowsExceptionWhenBothDecodersFail() = runTest {
+    fun testAudioEngineThrowsExceptionWhenBothDecodersFail() = runTest {
         val primary = MockPrimaryDecoder(succeed = false)
         val failingFallback = object : AudioDecoder {
             override fun canDecode(file: File): Boolean = true
@@ -65,7 +65,7 @@ class AudioProcessorTest {
                 throw IllegalStateException("FFmpeg failed")
             }
         }
-        val processor = AudioProcessor(primary, failingFallback)
+        val processor = AudioEngine(primary, failingFallback)
 
         val tempFile = File.createTempFile("test_voice_fail", ".unknown")
         try {

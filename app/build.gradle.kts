@@ -40,14 +40,27 @@ android {
             keyAlias = "androiddebugkey"
             keyPassword = "android"
         }
+        // The release key is not in the repository: without it the release build stays unsigned.
+        System.getenv("RELEASE_KEYSTORE")?.let { path ->
+            create("release") {
+                storeFile = file(path)
+                storePassword = System.getenv("RELEASE_KEYSTORE_PASSWORD")
+                keyAlias = "tldl"
+                keyPassword = storePassword
+            }
+        }
     }
 
     buildTypes {
         debug {
+            // Its own package: signed with another key, it could not be installed over a release.
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-debug"
             // x86_64 runs the app on the emulator.
             ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
         }
         release {
+            signingConfig = signingConfigs.findByName("release")
             // 64-bit ARM phones only: the native libraries (sherpa-onnx, SQLCipher) ship once instead of three times.
             ndk { abiFilters += listOf("arm64-v8a") }
             isMinifyEnabled = true
@@ -93,6 +106,10 @@ android {
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
+        }
+        jniLibs {
+            // sherpa-onnx's C and C++ interfaces: the app uses only the Kotlin one (libsherpa-onnx-jni.so).
+            excludes += listOf("**/libsherpa-onnx-c-api.so", "**/libsherpa-onnx-cxx-api.so")
         }
     }
 }

@@ -8,7 +8,7 @@
 
 ## 1. Obiettivo ed architettura
 
-`AudioEngine` (alias `AudioProcessor`) converte qualsiasi vocale condiviso (WhatsApp, Telegram, Signal o altre app) in **PCM 16000 Hz, mono, 16 bit**, il formato richiesto da `sherpa-onnx`.
+`AudioEngine` converte qualsiasi vocale condiviso (WhatsApp, Telegram, Signal o altre app) in **PCM 16000 Hz, mono, 16 bit**, il formato richiesto da `sherpa-onnx`.
 
 - **Un solo decoder, quello di sistema (`MediaCodecAudioDecoder`):** `MediaExtractor` riconosce il contenitore dal contenuto del file, a prescindere dal nome, e `MediaCodec` decodifica, spesso in hardware. Non servono librerie native in più.
 - **FFmpegKit è stato rimosso (#141, decisione del 15/12/2026).** Il progetto ufficiale è ritirato, il fork di terzi era un rischio per la supply chain e le sue librerie non erano allineate a 16 KB (#125). Tutti i formati dei vocali sono coperti da MediaCodec. Un formato che Android non legge produce `UnsupportedAudioException`, che l'utente legge come "Il telefono non riesce a leggere questo file audio." `AudioEngine` accetta ancora un `fallbackDecoder` opzionale, come punto di estensione.

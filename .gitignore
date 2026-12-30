@@ -8,3 +8,5 @@ local.properties
 .artifacts/
 .scratch/
 
+*.jks
+tldl-release.txt

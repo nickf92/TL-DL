@@ -1,0 +1,91 @@
+name: Pubblicazione
+
+# A tag like v1.0.0 builds the APK signed with the release key and leaves it in a draft release,
+# to be published by hand. On a pull request it only tries the signature, with a throwaway key.
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+    paths:
+      - app/build.gradle.kts
+      - .github/workflows/release.yml
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      apk: ${{ steps.apk.outputs.name }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      - name: Check that the tag is the version of the app
+        if: github.event_name == 'push'
+        run: grep -qF "versionName = \"${GITHUB_REF_NAME#v}\"" app/build.gradle.kts
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@017a9effdb900e5b5b2fddfb590a105619dca3c3 # v4.4.2
+
+      - name: Build and sign the APK
+        env:
+          KEYSTORE_BASE64: ${{ github.event_name == 'push' && secrets.RELEASE_KEYSTORE_BASE64 || '' }}
+          RELEASE_KEYSTORE_PASSWORD: ${{ github.event_name == 'push' && secrets.RELEASE_KEYSTORE_PASSWORD || 'solo-per-la-prova' }}
+          RELEASE_KEYSTORE: ${{ runner.temp }}/release.jks
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            printf %s "$KEYSTORE_BASE64" | base64 -d > "$RELEASE_KEYSTORE"
+          else
+            keytool -genkeypair -keystore "$RELEASE_KEYSTORE" -storetype PKCS12 -alias tldl -keyalg RSA \
+              -keysize 4096 -validity 1 -dname CN=Prova -storepass "$RELEASE_KEYSTORE_PASSWORD"
+          fi
+          ./gradlew assembleRelease
+          rm "$RELEASE_KEYSTORE"
+
+      - name: Check the signature
+        id: apk
+        run: |
+          version=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts)
+          name="tldl-$version.apk"
+          cp app/build/outputs/apk/release/app-release.apk "$name"
+          "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify --verbose --print-certs "$name"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+
+      - name: Upload the APK
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@v7
+        with:
+          path: ${{ steps.apk.outputs.name }}
+          archive: false
+          retention-days: 14
+
+  # Separate job: the write token never runs the repository's code.
+  draft:
+    needs: build
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      APK: ${{ needs.build.outputs.apk }}
+    steps:
+      - name: Download the APK
+        uses: actions/download-artifact@v8
+        with:
+          name: ${{ needs.build.outputs.apk }}
+
+      - name: Create the draft release
+        run: |
+          gh api "repos/$GH_REPO/contents/docs/release_notes.md?ref=$GITHUB_SHA" -H "Accept: application/vnd.github.raw" > notes.md
+          printf '\n\nSHA-256 di `%s`: `%s`\n' "$APK" "$(sha256sum "$APK" | cut -d' ' -f1)" >> notes.md
+          gh release create "$GITHUB_REF_NAME" "$APK" --draft --verify-tag --title "TL;DL ${GITHUB_REF_NAME#v}" --notes-file notes.md

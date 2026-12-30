@@ -5,10 +5,10 @@ import android.content.Context
 import android.content.res.Configuration
 import android.util.Log
 import androidx.annotation.VisibleForTesting
-import it.tldl.app.core.audio.AudioProcessor
+import it.tldl.app.core.audio.AudioEngine
 import it.tldl.app.core.audio.SharedAudioImporter
 import it.tldl.app.core.database.HistoryRepository
-import it.tldl.app.core.stt.LocalTextCleaner
+import it.tldl.app.core.stt.TextCleaner
 import it.tldl.app.core.stt.ModelManager
 import it.tldl.app.core.stt.SherpaOnnxEngine
 import it.tldl.app.core.stt.TranscriptionPipeline
@@ -44,10 +44,10 @@ object TranscriptionSessions {
 
     private fun create(app: Context): TranscriptionSession {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-        val audioProcessor = AudioProcessor()
+        val audioProcessor = AudioEngine()
         val engine = SherpaOnnxEngine(app.assets)
         val modelManager = ModelManager(app)
-        val textCleaner = LocalTextCleaner()
+        val textCleaner = TextCleaner()
         // Guards the engine: never released while a transcription uses it.
         val engineMutex = Mutex()
 

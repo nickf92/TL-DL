@@ -5,7 +5,7 @@ import org.junit.Test
 
 class TextCleanerTest {
 
-    private val cleaner = LocalTextCleaner()
+    private val cleaner = TextCleaner()
 
     @Test
     fun testRemovesFillerWordsAndFixesCapitalization() {
