@@ -43,7 +43,9 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
           tools="$ANDROID_HOME/cmdline-tools/latest/bin"
-          yes | "$tools/sdkmanager" "$IMAGE" emulator platform-tools > /dev/null
+          # The download sometimes arrives corrupted: up to three attempts.
+          sdk() { yes | "$tools/sdkmanager" "$IMAGE" emulator platform-tools > /dev/null; }
+          sdk || sdk || sdk
           mkdir -p "$ANDROID_AVD_HOME"
           echo no | "$tools/avdmanager" create avd -n ps16k -k "$IMAGE"
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
