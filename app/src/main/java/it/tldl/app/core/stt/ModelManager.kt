@@ -18,55 +18,21 @@ class ModelManager(private val context: Context) {
         val RETIRED_MODEL_IDS = listOf("punct-onnx", "smollm-onnx")
     }
 
-    fun getAvailableModels(): List<ModelInfo> {
-        return listOf(
-            // --- TRASCRIZIONE AUDIO ---
-            ModelInfo(
-                id = "whisper-base",
-                name = "Whisper Base",
-                description = "Multilingua, veloce",
-                ramRequiredMb = 600,
-                sizeMb = 150,
-                category = ModelCategory.TRANSCRIPTION,
-                type = ModelType.WHISPER,
-                isIdealCap = true,
-                downloadUrl = "https://huggingface.co/csukuangfj/sherpa-onnx-whisper-base/resolve/main/",
-                requiredFiles = listOf("base-encoder.int8.onnx", "base-decoder.int8.onnx", "base-tokens.txt")
-            ),
-            ModelInfo(
-                id = "whisper-small",
-                name = "Whisper Small",
-                description = "Multilingua, più precisa",
-                ramRequiredMb = 1200,
-                sizeMb = 375,
-                category = ModelCategory.TRANSCRIPTION,
-                type = ModelType.WHISPER,
-                downloadUrl = "https://huggingface.co/csukuangfj/sherpa-onnx-whisper-small/resolve/main/",
-                requiredFiles = listOf("small-encoder.int8.onnx", "small-decoder.int8.onnx", "small-tokens.txt")
-            ),
-            ModelInfo(
-                id = "parakeet-tdt-v3",
-                name = "Parakeet TDT v3",
-                description = "25 lingue europee, la più precisa",
-                ramRequiredMb = 1500,
-                sizeMb = 671,
-                category = ModelCategory.TRANSCRIPTION,
-                type = ModelType.PARAKEET,
-                downloadUrl = "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/main/",
-                requiredFiles = listOf("encoder.int8.onnx", "decoder.int8.onnx", "joiner.int8.onnx", "tokens.txt")
-            )
-        )
-    }
+    private val catalog by lazy { ModelCatalog.load(context) }
+
+    fun getAvailableModels(): List<ModelInfo> = catalog
 
     fun isModelDownloaded(modelId: String): Boolean {
         val modelFolder = File(modelsDir, modelId)
         val info = getAvailableModels().find { it.id == modelId } ?: return false
-        return info.requiredFiles.all { File(modelFolder, it).exists() }
+        return info.files.all { File(modelFolder, it.name).exists() }
     }
 
-    fun getModelPath(modelId: String): File? {
-        val modelFolder = File(modelsDir, modelId)
-        return if (isModelDownloaded(modelId)) modelFolder else null
+    /** [model] as the STT engine needs it, or null when it is not downloaded. */
+    fun getInstalledModel(model: ModelInfo): InstalledModel? {
+        if (!isModelDownloaded(model.id)) return null
+        val modelFolder = File(modelsDir, model.id)
+        return InstalledModel(model.type, model.files.associate { it.role to File(modelFolder, it.name) })
     }
 
     fun isTextCleanerEnabled(): Boolean {

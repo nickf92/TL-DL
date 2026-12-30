@@ -35,7 +35,7 @@ I messaggi vocali nelle app di messaggistica sono comodi da inviare, ma spesso s
 - 🧹 **Pulizia del testo (opzionale):** un cleaner a regole toglie le esitazioni (es. "ehm") e sistema spazi e maiuscole. Funziona solo se la lingua dei vocali è l'italiano. Whisper e Parakeet producono già testo punteggiato.
 
 ### Pianificate
-- 📦 Catalogo dei modelli da `bundled_manifest.json` e aggiornamento remoto ([#10](https://github.com/nickf92/TL-DR/issues/10), [#130](https://github.com/nickf92/TL-DR/issues/130)).
+- 📦 Più modelli nel catalogo.
 - 🌐 Traduzione dell'interfaccia ([#143](https://github.com/nickf92/TL-DR/issues/143)).
 - ☕ Donazioni volontarie ([#13](https://github.com/nickf92/TL-DR/issues/13)).
 

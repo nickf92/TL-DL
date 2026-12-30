@@ -81,6 +81,11 @@ android {
         compose = true
     }
 
+    testOptions {
+        // The unit tests read the model catalog from the app's assets.
+        unitTests.isIncludeAndroidResources = true
+    }
+
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"

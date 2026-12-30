@@ -1,14 +1,13 @@
 package it.tldl.app.core.stt
 
 import kotlinx.coroutines.channels.ReceiveChannel
-import java.io.File
 
 interface SpeechToTextEngine {
     /**
      * [language] is a Whisper language code; an empty string means automatic detection.
      * Models other than Whisper detect the language by themselves and ignore it.
      */
-    fun initialize(modelDirectory: File, language: String, type: ModelType)
+    fun initialize(model: InstalledModel, language: String)
 
     /**
      * Transcribes the 16 kHz mono PCM blocks of [audio] as they arrive, keeping only the chunk

@@ -1,6 +1,7 @@
 package it.tldl.app.core.stt
 
 import androidx.compose.runtime.Immutable
+import java.io.File
 
 enum class ModelType {
     WHISPER,
@@ -12,6 +13,28 @@ enum class ModelCategory {
     TEXT_CLEANING
 }
 
+/** What a file is for the STT engine. */
+enum class ModelFileRole {
+    ENCODER,
+    DECODER,
+    JOINER,
+    TOKENS
+}
+
+data class ModelFile(
+    val role: ModelFileRole,
+    val name: String,
+    val url: String,
+    val sizeBytes: Long,
+    val sha256: String,
+)
+
+/** A downloaded model, ready for the STT engine: its type and where each of its files is. */
+data class InstalledModel(
+    val type: ModelType,
+    val files: Map<ModelFileRole, File>,
+)
+
 @Immutable
 data class ModelInfo(
     val id: String,
@@ -21,9 +44,8 @@ data class ModelInfo(
     val engine: String = "sherpa-onnx",
     val type: ModelType = ModelType.WHISPER,
     val category: ModelCategory = ModelCategory.TRANSCRIPTION,
-    val downloadUrl: String = "",
     val isIdealCap: Boolean = false,
-    val requiredFiles: List<String> = listOf("encoder.onnx", "decoder.onnx", "tokens.txt"),
+    val files: List<ModelFile> = emptyList(),
     /** One line on what the model is good at, shown under its name. */
     val description: String = "",
 )

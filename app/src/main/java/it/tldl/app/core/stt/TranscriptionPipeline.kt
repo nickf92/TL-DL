@@ -40,13 +40,13 @@ class TranscriptionPipeline(
             val model = modelManager.getActiveModel()
                 ?: throw MissingModelException("Nessun modello scaricato. Apri l'app per scaricare un modello.")
 
-            val modelPath = modelManager.getModelPath(model.id)
+            val installedModel = modelManager.getInstalledModel(model)
                 ?: throw MissingModelException("Modello ${model.name} non scaricato. Scaricalo nelle impostazioni.")
 
             // The text of Transcribing is always transcribed speech: none yet while the model loads.
             onProgress(TranscriptionState.Transcribing(10, ""))
             val language = modelManager.getTranscriptionLanguage()
-            sttEngine.initialize(modelPath, language, model.type)
+            sttEngine.initialize(installedModel, language)
             job?.ensureActive()
             onProgress(TranscriptionState.Transcribing(20, ""))
 

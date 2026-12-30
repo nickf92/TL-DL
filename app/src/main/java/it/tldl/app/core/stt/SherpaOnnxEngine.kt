@@ -5,7 +5,6 @@ import com.k2fsa.sherpa.onnx.*
 import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
-import java.io.File
 
 /** Silero VAD model bundled in the app's assets. */
 private const val VAD_MODEL_ASSET = "silero_vad.onnx"
@@ -30,32 +29,24 @@ class SherpaOnnxEngine(private val assetManager: AssetManager? = null) : SpeechT
     private var vad: Vad? = null
 
     /** What the recognizer in memory was built from, to reuse it for the next audio. */
-    private var loaded: Triple<File, String, ModelType>? = null
+    private var loaded: Pair<InstalledModel, String>? = null
 
-    override fun initialize(modelDirectory: File, language: String, type: ModelType) {
-        val requested = Triple(modelDirectory, language, type)
+    override fun initialize(model: InstalledModel, language: String) {
+        val requested = model to language
         if (requested == loaded) return
         release()
-        val files = modelDirectory.listFiles() ?: emptyArray()
-        
-        val encoder = files.find { it.name.contains("encoder") && it.name.endsWith(".onnx") }
-        val decoder = files.find { it.name.contains("decoder") && it.name.endsWith(".onnx") }
-        val joiner = files.find { it.name.contains("joiner") && it.name.endsWith(".onnx") }
-        val tokens = files.find { it.name.contains("tokens") && it.name.endsWith(".txt") }
+        fun path(role: ModelFileRole) = model.files.getValue(role).absolutePath
 
-        if (type == ModelType.PARAKEET) {
+        if (model.type == ModelType.PARAKEET) {
             // NeMo Parakeet TDT (Offline): detects the language by itself, with punctuation and capitals.
-            require(encoder != null && decoder != null && joiner != null && tokens != null) {
-                "File del modello Parakeet incompleti in: ${modelDirectory.absolutePath}"
-            }
             val config = OfflineRecognizerConfig(
                 modelConfig = OfflineModelConfig(
                     transducer = OfflineTransducerModelConfig(
-                        encoder = encoder.absolutePath,
-                        decoder = decoder.absolutePath,
-                        joiner = joiner.absolutePath,
+                        encoder = path(ModelFileRole.ENCODER),
+                        decoder = path(ModelFileRole.DECODER),
+                        joiner = path(ModelFileRole.JOINER),
                     ),
-                    tokens = tokens.absolutePath,
+                    tokens = path(ModelFileRole.TOKENS),
                     modelType = "nemo_transducer",
                     numThreads = recommendedThreadCount(),
                     debug = false
@@ -66,18 +57,15 @@ class SherpaOnnxEngine(private val assetManager: AssetManager? = null) : SpeechT
             vad = assetManager?.let { createVad(it) }
         } else {
             // Whisper (Offline)
-            require(encoder != null && decoder != null && tokens != null) {
-                "File del modello Whisper incompleti in: ${modelDirectory.absolutePath}"
-            }
             val config = OfflineRecognizerConfig(
                 modelConfig = OfflineModelConfig(
                     whisper = OfflineWhisperModelConfig(
-                        encoder = encoder.absolutePath,
-                        decoder = decoder.absolutePath,
+                        encoder = path(ModelFileRole.ENCODER),
+                        decoder = path(ModelFileRole.DECODER),
                         language = language,
                         task = "transcribe"
                     ),
-                    tokens = tokens.absolutePath,
+                    tokens = path(ModelFileRole.TOKENS),
                     numThreads = recommendedThreadCount(),
                     debug = false
                 ),

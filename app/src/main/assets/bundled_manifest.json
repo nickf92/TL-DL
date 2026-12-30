@@ -1,20 +1,98 @@
 [
   {
-    "id": "sherpa-onnx-sensevoice-small",
-    "name": "SenseVoice Small (Raccomandato)",
-    "engine": "sherpa-onnx",
-    "sizeMb": 220,
-    "ramRequiredMb": 1000,
-    "downloadUrl": "https://huggingface.co/csukuangfj/sherpa-onnx-sensevoice-small/resolve/main/model.onnx",
-    "isIdealCap": true
+    "id": "whisper-base",
+    "name": "Whisper Base",
+    "description": "Multilingua, veloce",
+    "type": "whisper",
+    "ramRequiredMb": 600,
+    "recommended": true,
+    "repository": "csukuangfj/sherpa-onnx-whisper-base",
+    "revision": "bb53ee204431c90d314c1cc08d28d23e5b7927cc",
+    "files": [
+      {
+        "role": "encoder",
+        "name": "base-encoder.int8.onnx",
+        "sizeBytes": 29120534,
+        "sha256": "0b8fb1304b6109976038efff5ace81720e00386f3ff6b54ee8c75291ca0a1e11"
+      },
+      {
+        "role": "decoder",
+        "name": "base-decoder.int8.onnx",
+        "sizeBytes": 130672026,
+        "sha256": "9759d217388a01b3a4c7c15533201067b48ae819c4daafc8624e64b9409dc02d"
+      },
+      {
+        "role": "tokens",
+        "name": "base-tokens.txt",
+        "sizeBytes": 816730,
+        "sha256": "b34b360dbb493e781e479794586d661700670d65564001f23024971d1f2fa126"
+      }
+    ]
   },
   {
-    "id": "sherpa-onnx-moonshine-base",
-    "name": "Moonshine Base",
-    "engine": "sherpa-onnx",
-    "sizeMb": 140,
-    "ramRequiredMb": 750,
-    "downloadUrl": "https://huggingface.co/csukuangfj/sherpa-onnx-moonshine-base/resolve/main/model.onnx",
-    "isIdealCap": false
+    "id": "whisper-small",
+    "name": "Whisper Small",
+    "description": "Multilingua, più precisa",
+    "type": "whisper",
+    "ramRequiredMb": 1200,
+    "recommended": false,
+    "repository": "csukuangfj/sherpa-onnx-whisper-small",
+    "revision": "8f3c18b358db4d1f2fc1eae49d75cd20989e4309",
+    "files": [
+      {
+        "role": "encoder",
+        "name": "small-encoder.int8.onnx",
+        "sizeBytes": 112442483,
+        "sha256": "4cbe7b22fa9026b843b60a68640c747de05bafb1a11b57edc0e66c232d9f33a9"
+      },
+      {
+        "role": "decoder",
+        "name": "small-decoder.int8.onnx",
+        "sizeBytes": 262226114,
+        "sha256": "acad50b5c782696e91b55914cc5ab4f756f1532f76e22aa6fc615f39fb69a8ee"
+      },
+      {
+        "role": "tokens",
+        "name": "small-tokens.txt",
+        "sizeBytes": 816730,
+        "sha256": "b34b360dbb493e781e479794586d661700670d65564001f23024971d1f2fa126"
+      }
+    ]
+  },
+  {
+    "id": "parakeet-tdt-v3",
+    "name": "Parakeet TDT v3",
+    "description": "25 lingue europee, la più precisa",
+    "type": "parakeet",
+    "ramRequiredMb": 1500,
+    "recommended": false,
+    "repository": "csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8",
+    "revision": "1b9656b62082e659d631466eedad15e7fa75b2e0",
+    "files": [
+      {
+        "role": "encoder",
+        "name": "encoder.int8.onnx",
+        "sizeBytes": 653312901,
+        "sha256": "75746d7d8c3c386eb12e4a853f97bc821c577f2635aba078777ed3466c5dfd2f"
+      },
+      {
+        "role": "decoder",
+        "name": "decoder.int8.onnx",
+        "sizeBytes": 11845274,
+        "sha256": "0222a86147299d4dee90edf95b6d13827edb42ad8b7c9cf0b2582f030937c0b5"
+      },
+      {
+        "role": "joiner",
+        "name": "joiner.int8.onnx",
+        "sizeBytes": 6355277,
+        "sha256": "cbd02f3696e9944970111fb439d9c3fd365a80374565f13f2b9c7007d253fc98"
+      },
+      {
+        "role": "tokens",
+        "name": "tokens.txt",
+        "sizeBytes": 93939,
+        "sha256": "d58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d"
+      }
+    ]
   }
 ]

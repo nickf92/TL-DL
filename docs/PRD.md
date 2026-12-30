@@ -19,7 +19,7 @@ Il progetto si fonda su tre pilastri:
 
 ## 3. Gestione Modelli AI
 * **Hosting:** I modelli si scaricano da **Hugging Face**. Oggi arrivano dai repository pubblici dell'autore di `sherpa-onnx`; l'obiettivo è un repository gestito dal creatore dell'app.
-* **Catalogo Modelli (JSON Manifest) — pianificato ([#10](https://github.com/nickf92/TL-DR/issues/10), [#130](https://github.com/nickf92/TL-DR/issues/130)):** L'app includerà un manifest locale pre-incluso (`bundled_manifest.json`) nei file Asset per funzionare subito al 100% offline, e sincronizzerà l'elenco remoto da Hugging Face quando la rete è disponibile.
+* **Catalogo Modelli (JSON Manifest):** Un manifest incluso nell'app (`bundled_manifest.json`) descrive modelli e file. L'aggiornamento da internet è stato escluso (#10): un tipo di modello nuovo richiede comunque una nuova versione dell'app.
 * **Onboarding "Smart Default":** L'app consiglia un modello con un buon compromesso tra velocità e precisione (oggi Whisper Base) e indica, per ognuno, se è adatto alla RAM totale del telefono. L'utente sceglie dalla lista completa.
 
 ## 4. Esperienza Utente (UX) e Flussi

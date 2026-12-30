@@ -7,7 +7,7 @@
 
 `SherpaOnnxEngine` implementa `SpeechToTextEngine` con la libreria precompilata `sherpa-onnx`:
 
-*   **`initialize(modelDirectory, language, type)`:** carica Whisper o Parakeet dalla cartella del modello. Se modello e lingua sono quelli già in memoria non fa nulla, altrimenti libera prima il precedente.
+*   **`initialize(model, language)`:** carica Whisper o Parakeet dai file indicati in `InstalledModel`. Se modello e lingua sono quelli già in memoria non fa nulla, altrimenti libera prima il precedente.
 *   **`transcribe(audio, onProgress)`:** legge i blocchi PCM a 16 kHz man mano che il decoder li produce. Il VAD trova il parlato, che viene trascritto in blocchi da al massimo 28 s. Dopo ogni blocco comunica il testo riconosciuto fino a quel momento.
 *   **`release()`:** libera il riconoscitore e il VAD.
 
@@ -24,11 +24,11 @@
 
 | Modello | Download | RAM richiesta | Lingue |
 | :--- | :--- | :--- | :--- |
-| **Whisper Base** (consigliato) | 150 MB | 600 MB | Multilingua |
+| **Whisper Base** (consigliato) | 160 MB | 600 MB | Multilingua |
 | **Whisper Small** | 375 MB | 1200 MB | Multilingua |
 | **Parakeet TDT v3** | 671 MB | 1500 MB | 25 lingue europee, riconosciute da solo |
 
-Il catalogo è in `ModelManager.getAvailableModels()`.
+Il catalogo è in `assets/bundled_manifest.json`, letto da `ModelCatalog`. Per ogni modello indica tipo, RAM, repository e revisione su Hugging Face, e per ogni file ruolo, dimensione e impronta SHA-256. La revisione è fissa: i file non cambiano finché non si aggiorna il catalogo. Per aggiungere una variante di Whisper o Parakeet basta una voce nuova; un altro tipo di modello richiede codice in `SherpaOnnxEngine`.
 
 **Indicazione nella lista (`RamCalculator.suitsDevice`)**
 *   Un modello è "Adatto al tuo telefono" se richiede al massimo il 40% della RAM **totale**. Altrimenti l'app avvisa che potrebbe essere lento.
