@@ -7,7 +7,7 @@
 | :--- | :--- | :--- |
 | **Background Execution** | `Foreground Service` con notifica persistente e progress bar | Garantisce che l'elaborazione non venga terminata da Android durante l'uso di altre app e aggiorna in tempo reale la percentuale di completamento. |
 | **Audio Pipeline & Decodifica** | `Android MediaCodec`, unico decoder (FFmpegKit rimosso, #141) | Legge tutti i formati dei vocali con i decodificatori di Android, spesso in hardware, senza librerie native in più nell'APK. |
-| **Gestione Catalogo Modelli** | `Asset locale (bundled_manifest.json)` + Sync da Hugging Face (pianificato, #10/#130: oggi il catalogo è in `ModelManager`) | Funzionamento 100% offline out-of-the-box con aggiornamento remoto delle ultime novità quando la rete è disponibile. |
+| **Gestione Catalogo Modelli** | `Asset locale (bundled_manifest.json)`, letto da `ModelCatalog` | Il catalogo cambia solo con l'app: nessuna richiesta di rete oltre ai download scelti dall'utente, e file a revisione fissa. |
 | **UX & Trigger Share Intent** | `Bottom Sheet su Activity Trasparente` | Interfaccia in sovraimpressione diretta sulle app di messaggistica (WhatsApp, Telegram) senza richiedere permessi speciali di overlay (`SYSTEM_ALERT_WINDOW`). |
 | **Persistenza & Privacy** | `Room DB Cifrato` (Android KeyStore + AES-256/SQLCipher) | Cronologia opt-in criptata nativamente con chiavi generate in hardware safe-storage; di default vige la sola memoria RAM temporanea. |
 

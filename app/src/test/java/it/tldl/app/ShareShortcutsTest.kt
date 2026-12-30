@@ -18,7 +18,7 @@ import javax.xml.parsers.DocumentBuilderFactory
 class ShareShortcutsTest {
 
     private val context: Context = RuntimeEnvironment.getApplication()
-    // Unit tests don't load the app's res/: a plain bitmap stands in for the launcher icon.
+    // A plain bitmap stands in for the launcher icon.
     private val icon = IconCompat.createWithBitmap(Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888))
 
     @Test

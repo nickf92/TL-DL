@@ -27,15 +27,13 @@ class FakeAudioProcessor : AudioProcessor() {
 }
 
 class FakeSpeechToTextEngine(private val result: String = "Ciao mondo") : SpeechToTextEngine {
-    var initializedWithDir: File? = null
+    var initializedWithModel: InstalledModel? = null
     var initializedWithLanguage: String? = null
-    var initializedWithType: ModelType? = null
     var isReleased = false
 
-    override fun initialize(modelDirectory: File, language: String, type: ModelType) {
-        initializedWithDir = modelDirectory
+    override fun initialize(model: InstalledModel, language: String) {
+        initializedWithModel = model
         initializedWithLanguage = language
-        initializedWithType = type
     }
 
     override suspend fun transcribe(
@@ -129,7 +127,7 @@ class TranscriptionPipelineTest {
         val model = modelManager.getAvailableModels().first { it.id == id }
         val dir = File(RuntimeEnvironment.getApplication().filesDir, "models/${model.id}")
         dir.mkdirs()
-        model.requiredFiles.forEach { File(dir, it).writeText("fake") }
+        model.files.forEach { File(dir, it.name).writeText("fake") }
     }
 
     @Test
@@ -176,7 +174,7 @@ class TranscriptionPipelineTest {
     }
 
     @Test
-    fun `execute passes the Parakeet model type to the engine`() = runTest {
+    fun `execute passes the type and the files of the model to the engine`() = runTest {
         installModel("parakeet-tdt-v3")
         modelManager.setSelectedModel("parakeet-tdt-v3")
         val fakeSttEngine = FakeSpeechToTextEngine()
@@ -187,23 +185,19 @@ class TranscriptionPipelineTest {
             modelManager = modelManager
         ).execute(testAudioFile) {}
 
-        assertEquals(ModelType.PARAKEET, fakeSttEngine.initializedWithType)
+        val dir = File(RuntimeEnvironment.getApplication().filesDir, "models/parakeet-tdt-v3")
         assertEquals(
-            File(RuntimeEnvironment.getApplication().filesDir, "models/parakeet-tdt-v3"),
-            fakeSttEngine.initializedWithDir
+            InstalledModel(
+                ModelType.PARAKEET,
+                mapOf(
+                    ModelFileRole.ENCODER to File(dir, "encoder.int8.onnx"),
+                    ModelFileRole.DECODER to File(dir, "decoder.int8.onnx"),
+                    ModelFileRole.JOINER to File(dir, "joiner.int8.onnx"),
+                    ModelFileRole.TOKENS to File(dir, "tokens.txt"),
+                )
+            ),
+            fakeSttEngine.initializedWithModel
         )
-    }
-
-    @Test
-    fun `Parakeet needs the transducer files of the sherpa-onnx release`() {
-        val parakeet = modelManager.getAvailableModels().first { it.id == "parakeet-tdt-v3" }
-
-        assertEquals(ModelType.PARAKEET, parakeet.type)
-        assertEquals(
-            listOf("encoder.int8.onnx", "decoder.int8.onnx", "joiner.int8.onnx", "tokens.txt"),
-            parakeet.requiredFiles
-        )
-        assertTrue(parakeet.downloadUrl.endsWith("/resolve/main/"))
     }
 
     @Test
@@ -286,7 +280,7 @@ class TranscriptionPipelineTest {
         lateinit var job: kotlinx.coroutines.Job
         var chunksDone = 0
         val engine = object : SpeechToTextEngine {
-            override fun initialize(modelDirectory: File, language: String, type: ModelType) {}
+            override fun initialize(model: InstalledModel, language: String) {}
             override fun release() {}
             override suspend fun transcribe(
                 audio: ReceiveChannel<ShortArray>,
@@ -337,7 +331,7 @@ class TranscriptionPipelineTest {
         }
         val progress = mutableListOf<Int>()
         val engine = object : SpeechToTextEngine {
-            override fun initialize(modelDirectory: File, language: String, type: ModelType) {}
+            override fun initialize(model: InstalledModel, language: String) {}
             override fun release() {}
             override suspend fun transcribe(
                 audio: ReceiveChannel<ShortArray>,
@@ -401,7 +395,7 @@ class TranscriptionPipelineTest {
             }
         }
         val engine = object : SpeechToTextEngine {
-            override fun initialize(modelDirectory: File, language: String, type: ModelType) {}
+            override fun initialize(model: InstalledModel, language: String) {}
             override fun release() {}
             override suspend fun transcribe(
                 audio: ReceiveChannel<ShortArray>,

@@ -96,10 +96,10 @@ class ModelDownloadWorker(
         val expectedBytes = model.sizeMb * 1024 * 1024
         var finishedBytes = 0L
         var lastPercent = 0
-        for (fileName in model.requiredFiles) {
-            val target = File(modelDir, fileName)
+        for (file in model.files) {
+            val target = File(modelDir, file.name)
             if (!target.exists()) {
-                val outcome = downloadFile(client, model.downloadUrl + fileName, target) { done, total ->
+                val outcome = downloadFile(client, file.url, target) { done, total ->
                     val percent = downloadPercent(finishedBytes + done, expectedBytes, finishedBytes + total)
                     if (percent > lastPercent) {
                         lastPercent = percent

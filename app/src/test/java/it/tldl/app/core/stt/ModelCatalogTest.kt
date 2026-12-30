@@ -1,0 +1,52 @@
+package it.tldl.app.core.stt
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+
+@RunWith(RobolectricTestRunner::class)
+class ModelCatalogTest {
+
+    private val models = ModelCatalog.load(RuntimeEnvironment.getApplication())
+
+    @Test
+    fun `the ids of the models on users' phones stay in the catalog`() {
+        assertTrue(models.map { it.id }.containsAll(listOf("whisper-base", "whisper-small", "parakeet-tdt-v3")))
+        assertEquals(models.size, models.distinctBy { it.id }.size)
+    }
+
+    @Test
+    fun `one model is recommended`() {
+        assertEquals(listOf("whisper-base"), models.filter { it.isIdealCap }.map { it.id })
+    }
+
+    @Test
+    fun `every model has the files its type needs`() {
+        for (model in models) {
+            val needed = when (model.type) {
+                ModelType.WHISPER -> listOf(ModelFileRole.ENCODER, ModelFileRole.DECODER, ModelFileRole.TOKENS)
+                ModelType.PARAKEET -> ModelFileRole.entries
+            }
+            assertEquals(model.id, needed.toSet(), model.files.map { it.role }.toSet())
+            assertEquals(model.id, needed.size, model.files.size)
+        }
+    }
+
+    @Test
+    fun `every file comes from a fixed revision and can be verified`() {
+        val url = Regex("https://huggingface\\.co/[^/]+/[^/]+/resolve/[0-9a-f]{40}/.+")
+        for (file in models.flatMap { it.files }) {
+            assertTrue(file.url, url.matches(file.url) && file.url.endsWith("/" + file.name))
+            assertTrue(file.name, Regex("[0-9a-f]{64}").matches(file.sha256))
+            assertTrue(file.name, file.sizeBytes > 0)
+        }
+    }
+
+    @Test
+    fun `the size shown is the one of all the files`() {
+        assertEquals(listOf(160L, 375L, 671L), models.map { it.sizeMb })
+    }
+}
