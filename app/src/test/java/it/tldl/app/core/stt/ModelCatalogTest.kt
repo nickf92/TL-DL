@@ -24,14 +24,21 @@ class ModelCatalogTest {
     }
 
     @Test
+    fun `Parakeet v3 is the only replaced model`() {
+        assertEquals(listOf("parakeet-tdt-v3"), models.filter { it.isReplaced }.map { it.id })
+    }
+
+    @Test
     fun `every model has the files its type needs`() {
         for (model in models) {
             val needed = when (model.type) {
                 ModelType.WHISPER -> listOf(ModelFileRole.ENCODER, ModelFileRole.DECODER, ModelFileRole.TOKENS)
-                ModelType.PARAKEET -> ModelFileRole.entries
+                ModelType.PARAKEET -> listOf(ModelFileRole.ENCODER, ModelFileRole.DECODER, ModelFileRole.JOINER, ModelFileRole.TOKENS)
             }
-            assertEquals(model.id, needed.toSet(), model.files.map { it.role }.toSet())
-            assertEquals(model.id, needed.size, model.files.size)
+            val roles = model.files.map { it.role }
+            // The weights are apart only in some models.
+            assertEquals(model.id, needed.toSet(), roles.toSet() - ModelFileRole.ENCODER_WEIGHTS)
+            assertEquals(model.id, roles.distinct(), roles)
         }
     }
 
@@ -47,6 +54,6 @@ class ModelCatalogTest {
 
     @Test
     fun `the size shown is the one of all the files`() {
-        assertEquals(listOf(160L, 375L, 671L), models.map { it.sizeMb })
+        assertEquals(listOf(160L, 375L, 388L, 671L, 671L), models.map { it.sizeMb })
     }
 }

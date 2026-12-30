@@ -64,4 +64,14 @@ class ModelItemStateTest {
         assertNull(state.error)
         assertFalse(state.isDownloading)
     }
+
+    @Test
+    fun `a replaced model is shown only while it is on the phone or on its way`() {
+        val replaced = ModelItemState(info = model.info.copy(isReplaced = true), isDownloaded = false)
+
+        assertTrue(model.isOffered)
+        assertFalse(replaced.isOffered)
+        assertTrue(replaced.copy(isDownloaded = true).isOffered)
+        assertTrue(replaced.copy(isDownloading = true).isOffered)
+    }
 }
