@@ -3,10 +3,11 @@ package it.tldl.app
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
-import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.StringRes
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -60,7 +61,14 @@ class TransparentShareActivity : ComponentActivity() {
     private val notificationsLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { isGranted ->
-        if (!isGranted) Toast.makeText(this, R.string.notifications_denied, Toast.LENGTH_LONG).show()
+        if (!isGranted) showMessage(R.string.notifications_denied)
+    }
+    private val snackbarHostState = SnackbarHostState()
+
+    /** Shows a message at the bottom of the sheet, in place of the one there now. */
+    private fun showMessage(@StringRes text: Int) {
+        snackbarHostState.currentSnackbarData?.dismiss()
+        lifecycleScope.launch { snackbarHostState.showSnackbar(getString(text)) }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -156,6 +164,7 @@ class TransparentShareActivity : ComponentActivity() {
                 TranscriptionBottomSheet(
                     title = sheetTitle(requestId?.let { id -> session.sourceOf(id) }),
                     uiState = sheetUiState(state),
+                    snackbarHostState = snackbarHostState,
                     playback = SheetPlayback(
                         isAvailable = isAudioAvailable,
                         isPlaying = isAudioPlaying,
@@ -266,7 +275,7 @@ class TransparentShareActivity : ComponentActivity() {
     private fun toggleAudioPlayback(onStateChanged: (Boolean) -> Unit) {
         val player = preparedPlayer { onStateChanged(false) }
         if (player == null) {
-            Toast.makeText(this, R.string.player_error, Toast.LENGTH_SHORT).show()
+            showMessage(R.string.player_error)
             onStateChanged(false)
             return
         }
@@ -284,7 +293,7 @@ class TransparentShareActivity : ComponentActivity() {
             }
         } catch (e: Exception) {
             android.util.Log.e("TransparentShareActivity", "Error playing audio file", e)
-            Toast.makeText(this, R.string.player_error, Toast.LENGTH_SHORT).show()
+            showMessage(R.string.player_error)
             onStateChanged(false)
         }
     }

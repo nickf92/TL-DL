@@ -2,7 +2,6 @@ package it.tldl.app
 
 import androidx.compose.ui.res.stringResource
 import android.os.Bundle
-import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
@@ -74,6 +73,9 @@ class MainActivity : ComponentActivity() {
         const val EXTRA_OPEN_SETTINGS = "open_settings"
     }
 
+    /** Every short confirmation of the app, on whichever screen is open. */
+    private val snackbarHostState = SnackbarHostState()
+
     /** The previous run crashed: show the report, ready to copy and send. */
     private fun showCrashReport(report: String) {
         android.app.AlertDialog.Builder(this)
@@ -81,7 +83,7 @@ class MainActivity : ComponentActivity() {
             .setMessage(report)
             .setPositiveButton(R.string.action_copy) { _, _ ->
                 if (copyText(this, getString(R.string.crash_title), report)) {
-                    Toast.makeText(this, R.string.crash_copied, Toast.LENGTH_SHORT).show()
+                    lifecycleScope.launch { snackbarHostState.showSnackbar(getString(R.string.crash_copied)) }
                 }
             }
             .setNegativeButton(R.string.action_close, null)
@@ -107,6 +109,7 @@ class MainActivity : ComponentActivity() {
                     color = MaterialTheme.colorScheme.background
                 ) {
                     MainScreen(
+                        snackbarHostState = snackbarHostState,
                         openSettings = intent.getBooleanExtra(EXTRA_OPEN_SETTINGS, false),
                         onReturnToSheet = { finish() }
                     )
@@ -119,6 +122,7 @@ class MainActivity : ComponentActivity() {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MainScreen(
+    snackbarHostState: SnackbarHostState,
     viewModel: SettingsViewModel = viewModel(),
     openSettings: Boolean = false,
     onReturnToSheet: () -> Unit = {}
@@ -130,7 +134,6 @@ fun MainScreen(
     val historyItems by viewModel.historyItems.collectAsState()
     var isMenuOpen by remember { mutableStateOf(false) }
     var showClearHistoryDialog by remember { mutableStateOf(false) }
-    val snackbarHostState = remember { SnackbarHostState() }
 
     val closeSettings = {
         // Opened by a voice message that needs a model: back to it, not to the home.
@@ -141,6 +144,7 @@ fun MainScreen(
     if (isSettingsOpen) {
         SettingsScreen(
             viewModel = viewModel,
+            snackbarHostState = snackbarHostState,
             onBackClick = { closeSettings() },
             isFromSheet = openSettings
         )
@@ -206,6 +210,7 @@ fun MainScreen(
 @Composable
 fun SettingsScreen(
     viewModel: SettingsViewModel,
+    snackbarHostState: SnackbarHostState,
     onBackClick: () -> Unit,
     /** Opened by a voice message that needs a model: going back returns to it. */
     isFromSheet: Boolean = false
@@ -218,6 +223,11 @@ fun SettingsScreen(
     val isHistoryOptIn by viewModel.isHistoryOptInEnabled.collectAsState()
     val transcriptionLanguage by viewModel.transcriptionLanguage.collectAsState()
     val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
+    // Read here, where they follow configuration changes, for the callbacks below.
+    val savedDeletedText = stringResource(R.string.history_saved_deleted)
+    val modelDeletedText = stringResource(R.string.model_deleted)
+    val notificationsDeniedText = stringResource(R.string.notifications_denied)
     var showDisableHistoryDialog by remember { mutableStateOf(false) }
 
     // Turning the history off with transcriptions saved: the user decides what happens to them.
@@ -239,7 +249,7 @@ fun SettingsScreen(
                         onClick = {
                             viewModel.disableHistory(deleteSaved = true)
                             showDisableHistoryDialog = false
-                            Toast.makeText(context, R.string.history_saved_deleted, Toast.LENGTH_SHORT).show()
+                            coroutineScope.launch { snackbarHostState.showSnackbar(savedDeletedText) }
                         },
                         colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
                     ) { Text(stringResource(R.string.history_disable_dialog_delete)) }
@@ -251,7 +261,9 @@ fun SettingsScreen(
 
     var modelToDownload by remember { mutableStateOf<ModelInfo?>(null) }
     val notificationsLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { isGranted ->
-        if (!isGranted) Toast.makeText(context, R.string.notifications_denied, Toast.LENGTH_LONG).show()
+        if (!isGranted) coroutineScope.launch {
+            snackbarHostState.showSnackbar(notificationsDeniedText, duration = SnackbarDuration.Long)
+        }
     }
     fun startDownload(info: ModelInfo) {
         viewModel.downloadModel(info)
@@ -311,7 +323,7 @@ fun SettingsScreen(
                     onClick = {
                         onDelete(model.id)
                         modelToDelete = null
-                        Toast.makeText(context, R.string.model_deleted, Toast.LENGTH_SHORT).show()
+                        coroutineScope.launch { snackbarHostState.showSnackbar(modelDeletedText) }
                     },
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.error,
@@ -398,7 +410,8 @@ fun SettingsScreen(
                 action = stringResource(if (isFromSheet) R.string.model_ready_back_to_voice else R.string.model_ready_done),
                 onClick = onBackClick
             )
-        }
+        },
+        snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { padding ->
         LazyColumn(
             modifier = Modifier
@@ -510,6 +523,7 @@ fun HistoryScreen(
     val deletedText = stringResource(R.string.history_deleted)
     val undoText = stringResource(R.string.action_cancel)
     val copiedText = stringResource(R.string.text_copied)
+    val clearedText = stringResource(R.string.history_cleared)
     val clipLabel = stringResource(R.string.clip_label_transcription)
     val shareTitle = stringResource(R.string.share_transcription)
 
@@ -587,7 +601,7 @@ fun HistoryScreen(
                     onClick = {
                         viewModel.clearHistory()
                         onClearHistoryDialogClosed()
-                        Toast.makeText(context, R.string.history_cleared, Toast.LENGTH_SHORT).show()
+                        coroutineScope.launch { snackbarHostState.showSnackbar(clearedText) }
                     },
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.error,
