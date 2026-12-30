@@ -1,6 +1,6 @@
 package it.tldl.app.core.stt
 
-import it.tldl.app.core.audio.AudioProcessor
+import it.tldl.app.core.audio.AudioEngine
 import it.tldl.app.core.database.HistoryRepository
 import it.tldl.app.core.service.MissingModelException
 import it.tldl.app.core.service.TranscriptionState
@@ -14,10 +14,10 @@ import java.io.File
 import java.util.concurrent.atomic.AtomicLong
 
 class TranscriptionPipeline(
-    private val audioProcessor: AudioProcessor = AudioProcessor(),
+    private val audioProcessor: AudioEngine = AudioEngine(),
     private val sttEngine: SpeechToTextEngine = SherpaOnnxEngine(),
     private val modelManager: ModelManager,
-    private val textCleaner: TextCleanerEngine = LocalTextCleaner(),
+    private val textCleaner: TextCleanerEngine = TextCleaner(),
     private val historyRepository: HistoryRepository? = null,
     /** false keeps the model in memory for the next audio: the caller then releases the engine. */
     private val releaseEngineAfterUse: Boolean = true,
