@@ -60,7 +60,11 @@ android {
         // (R8, no debuggable overhead) on a phone. Its own package, so it installs next to debug.
         create("benchmark") {
             initWith(getByName("release"))
-            ndk { abiFilters += listOf("arm64-v8a") }
+            ndk {
+                abiFilters += listOf("arm64-v8a")
+                // Only for the 16 KB emulator of CI, which is x86_64.
+                if (project.hasProperty("emulatorAbi")) abiFilters += "x86_64"
+            }
             signingConfig = signingConfigs.getByName("debug")
             applicationIdSuffix = ".bench"
             versionNameSuffix = "-bench"
