@@ -55,6 +55,16 @@ L'elenco completo è nelle [issue aperte](https://github.com/nickf92/TL-DL/issue
 
 ---
 
+## 📥 Installazione
+
+1. Dal telefono apri l'[ultima versione](https://github.com/nickf92/TL-DL/releases/latest) e scarica il file `tldl-….apk`.
+2. Apri il file. La prima volta Android chiede di autorizzare il browser a installare app: accetta e torna indietro.
+3. Apri **TL;DL** e scarica un modello.
+
+Le versioni nuove si installano sopra la precedente, senza perdere modelli e cronologia. L'app non cerca aggiornamenti da sola. Per riceverli in automatico puoi aggiungere `https://github.com/nickf92/TL-DL` a [Obtainium](https://github.com/ImranR98/Obtainium).
+
+---
+
 ## 🚀 Guida all'Uso
 
 ### 1. Come trascrivere un messaggio vocale
