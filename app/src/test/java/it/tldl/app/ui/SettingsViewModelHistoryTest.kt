@@ -4,7 +4,12 @@ import android.app.Application
 import android.content.Context
 import android.os.Looper
 import androidx.work.testing.WorkManagerTestInitHelper
+import it.tldl.app.core.database.DaoState
+import it.tldl.app.core.database.HistoryAvailability
 import it.tldl.app.core.database.HistoryRepository
+import it.tldl.app.core.database.TranscriptionDao
+import it.tldl.app.core.database.TranscriptionEntity
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -78,6 +83,33 @@ class SettingsViewModelHistoryTest {
 
         viewModel.clearHistory()
         waitUntil { viewModel.historyItems.value.isEmpty() }
+    }
+
+    @Test
+    fun `a failed deletion leaves the warning on screen`() {
+        val dao = io.mockk.mockk<TranscriptionDao>()
+        io.mockk.every { dao.getAllFlow() } returns MutableStateFlow(listOf(TranscriptionEntity(1, "Vocale", "uno")))
+        io.mockk.coEvery { dao.clearAll() } throws IllegalStateException("Disco pieno")
+        val instance = HistoryRepository::class.java.getDeclaredField("INSTANCE").apply { isAccessible = true }
+        instance.set(null, HistoryRepository(daoProvider = { DaoState.Open(dao) }, isOptInEnabled = true))
+        try {
+            val viewModel = newViewModel()
+            viewModel.toggleHistoryOptIn(true)
+            waitUntil { viewModel.historyItems.value.size == 1 }
+
+            viewModel.clearHistory()
+            waitUntil { viewModel.historyAvailability.value == HistoryAvailability.UNAVAILABLE }
+
+            // Time for a reload, if there were one, to hide it.
+            repeat(30) {
+                Thread.sleep(10)
+                shadowOf(Looper.getMainLooper()).idle()
+            }
+            assertEquals(HistoryAvailability.UNAVAILABLE, viewModel.historyAvailability.value)
+            assertEquals(1, viewModel.historyItems.value.size)
+        } finally {
+            instance.set(null, null)
+        }
     }
 
     private fun newViewModel(): SettingsViewModel {

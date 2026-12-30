@@ -1,7 +1,10 @@
 package it.tldl.app.core.database
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicLong
 
@@ -107,8 +110,30 @@ class HistoryRepository(
 
     private val sessionFlow = kotlinx.coroutines.flow.MutableStateFlow<List<TranscriptionEntity>>(emptyList())
 
+    /** The saved transcriptions, with those only in memory because they could not be saved. */
     fun getHistoryFlow(): kotlinx.coroutines.flow.Flow<List<TranscriptionEntity>> {
-        return persistentDao()?.getAllFlow() ?: sessionFlow.asStateFlow()
+        val dao = persistentDao() ?: return sessionFlow.asStateFlow()
+        val saved = dao.getAllFlow().catch { e ->
+            reportFailure(e)
+            emit(emptyList())
+        }
+        return saved.combine(sessionFlow) { onDisk, inMemory -> inMemory + onDisk }
+    }
+
+    /** The database opened but does not work, e.g. it is damaged or the disk is full. */
+    private fun reportFailure(cause: Throwable) {
+        android.util.Log.e("HistoryRepository", "Encrypted history failed", cause)
+        availabilityFlow.value = HistoryAvailability.UNAVAILABLE
+    }
+
+    /** Runs [action] on the database; a failure is reported in [availability], then thrown. */
+    private suspend fun <T> reporting(action: suspend () -> T): T = try {
+        action()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (t: Throwable) {
+        reportFailure(t)
+        throw t
     }
 
     suspend fun saveTranscription(fileName: String, text: String, durationSeconds: Int = 0) {
@@ -122,8 +147,14 @@ class HistoryRepository(
         // dopo aver eliminato o nascosto la cronologia salvata.
         val dao = persistentDao()
         if (dao != null) {
-            dao.insert(entity)
-            return
+            try {
+                reporting { dao.insert(entity) }
+                return
+            } catch (e: CancellationException) {
+                throw e
+            } catch (t: Throwable) {
+                // Kept in memory, not lost: saveSessionTranscriptions tries again.
+            }
         }
 
         synchronized(sessionMemoryStore) {
@@ -138,12 +169,13 @@ class HistoryRepository(
      */
     suspend fun saveSessionTranscriptions() {
         val dao = persistentDao() ?: return
+        availabilityFlow.value = HistoryAvailability.AVAILABLE // a new attempt: a failure sets it again
         // Not cancellable: a transcription is never left half moved, or moved twice.
         withContext(NonCancellable) {
             while (true) {
                 val item = synchronized(sessionMemoryStore) { sessionMemoryStore.lastOrNull()?.also { sessionMemoryStore.remove(it) } } ?: break
                 try {
-                    dao.insert(item.copy(id = 0))
+                    reporting { dao.insert(item.copy(id = 0)) }
                 } catch (t: Throwable) {
                     synchronized(sessionMemoryStore) { sessionMemoryStore.add(item) }
                     throw t
@@ -165,7 +197,7 @@ class HistoryRepository(
             sessionMemoryStore.removeAll { it.id == id }
             sessionFlow.value = sessionMemoryStore.toList()
         }
-        persistentDao()?.deleteById(id)
+        persistentDao()?.let { dao -> reporting { dao.deleteById(id) } }
     }
 
     /** Deletes every transcription, also those saved but hidden because the history is off. */
@@ -175,7 +207,7 @@ class HistoryRepository(
             sessionFlow.value = emptyList()
         }
         val dao = persistentDao()
-        if (dao != null) dao.clearAll()
+        if (dao != null) reporting { dao.clearAll() }
         else if (savedStoreExists()) resetPersistentHistory()
     }
 
@@ -192,6 +224,8 @@ class HistoryRepository(
 
         fun getInstance(context: android.content.Context): HistoryRepository {
             return INSTANCE ?: synchronized(this) {
+                // Another thread may have created it while this one waited: a second one would have its own memory.
+                INSTANCE?.let { return it }
                 val appContext = context.applicationContext
                 val prefs = appContext.getSharedPreferences("tldl_prefs", android.content.Context.MODE_PRIVATE)
                 val isOptIn = prefs.getBoolean("enable_history_opt_in", false)

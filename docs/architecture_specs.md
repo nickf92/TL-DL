@@ -46,7 +46,7 @@
 * **Service Type:** `mediaProcessing` da Android 15, `dataSync` prima.
 * **Notifica di Sistema:**
   * Durante il lavoro: "Trascrizione in corso", percentuale e pulsante "Annulla" (`ACTION_CANCEL`, Issue #12).
-  * Alla fine: il testo e l'azione "Apri". Se il risultato è già stato visto nel foglio, la notifica non compare. Nella schermata di blocco il testo non si vede.
+  * Alla fine: il testo e l'azione "Apri". Se il risultato è già stato visto nel foglio, la notifica non compare. Nella schermata di blocco il testo non si vede, e la notifica non passa agli altri dispositivi (`setLocalOnly`). Da Impostazioni si può togliere il testo (`NotificationText`).
   * Con più vocali e il foglio chiuso, la notifica finale riguarda solo l'ultimo.
   * Il permesso per le notifiche si chiede una volta sola, quando serve: al primo download di un modello o dal foglio (`NotificationPermission`).
 * **Scollegamento dalla UI:** se il foglio viene chiuso, la trascrizione continua.
@@ -58,7 +58,7 @@
 * **Activity:** `TransparentShareActivity` (tema `Theme.TLDL.Transparent`).
 * **Componenti UI principale:** `ModalBottomSheet` con:
   * Uno stato per ogni momento (`SheetUiState`): attesa, preparazione, trascrizione, testo, nessun parlato, nessun modello, errore, annullata.
-  * Pulsanti d'azione rapida: *Copia*, *Condividi*, player dell'audio originale (Issue #11).
+  * Pulsanti d'azione rapida: *Copia*, *Condividi*, player dell'audio originale (Issue #11), che si ferma quando il foglio non è più visibile, si staccano le cuffie o parte un altro audio (`PlaybackInterruptions`).
   * Con più vocali: posizione, riepilogo, frecce e "Annulla tutti" (`ShareBatch`, #146).
   * Senza un modello: "Scegli modello" apre le impostazioni e al ritorno la trascrizione parte da sola.
 
@@ -72,7 +72,7 @@
   * Zero invio di dati all'esterno; zero analytics.
 * **Chiave del database (#124):** la passphrase SQLCipher (32 byte casuali) è salvata in `tldl_keystore_prefs`, cifrata AES-GCM con una chiave dell'Android KeyStore (`DatabaseKeyManager`, `AndroidKeyStoreCipher`). Non viene mai usata una passphrase che non sia stata salvata, e l'apertura ha tre esiti espliciti:
   * **disponibile**: il database si apre;
-  * **non disponibile**: il KeyStore ha un errore temporaneo. Non viene scritto nulla, la UI mostra "Cronologia non disponibile" con "Riprova", e le nuove trascrizioni restano in RAM;
+  * **non disponibile**: il KeyStore ha un errore temporaneo, oppure il database non si legge o non si aggiorna. Non viene cancellato nulla, la UI mostra "Cronologia non disponibile" con "Riprova", e le nuove trascrizioni restano in RAM;
   * **chiave persa**: chiave invalidata o assente, passphrase corrotta, oppure database presente senza passphrase dopo un ripristino. Nulla viene cancellato finché l'utente non sceglie "Ricomincia da zero", che elimina database, passphrase e chiave. Se manca la chiave ma non esiste ancora un database, non c'è nulla da perdere e se ne crea uno nuovo.
 * **Backup:** `allowBackup="false"` esclude il backup cloud. `data_extraction_rules.xml` (Android 12+) e `backup_rules.xml` escludono comunque, sia dal cloud sia dal trasferimento tra dispositivi, il database e `tldl_keystore_prefs.xml`. La chiave del KeyStore non lascia mai il telefono, quindi una copia del database sarebbe illeggibile: la cronologia cifrata resta sul telefono che l'ha creata.
 

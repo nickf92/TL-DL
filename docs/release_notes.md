@@ -1,11 +1,11 @@
-Correzioni per i vocali condivisi insieme, la privacy e il download dei modelli.
+Correzioni per la privacy delle notifiche, l'ascolto dei vocali e la cronologia.
 
-- Condividendo più vocali insieme, i testi non si mescolano più: prima un vocale poteva avere la trascrizione di un altro.
-- Il vocale condiviso subito dopo il primo parte più in fretta: il modello resta in memoria anche se chiudi il foglio.
-- Le copie dei vocali usate per la trascrizione vengono eliminate dopo circa un'ora, anche se non riapri l'app.
-- "Elimina tutto" elimina anche le trascrizioni tenute da parte quando hai disattivato la cronologia.
-- Un download avviato con il Wi-Fi non passa più ai dati mobili: aspetta che il Wi-Fi torni.
+- La notifica con la trascrizione resta sul telefono: non passa più allo smartwatch o ad altri dispositivi collegati.
+- Da Impostazioni puoi togliere il testo dalle notifiche: diranno solo che la trascrizione è pronta.
+- Il vocale in ascolto si ferma se esci dal foglio, spegni lo schermo, stacchi le cuffie o parte un altro audio.
+- Se la cronologia non riesce a salvare una trascrizione, il testo resta visibile e un avviso permette di riprovare. Prima l'errore non si vedeva.
+- In rari casi una trascrizione poteva non comparire nell'app: corretto.
 
-**Aggiornamento:** scarica l'APK qui sotto e aprilo dal telefono. Si installa sopra la 1.0.0, senza perdere modelli e cronologia.
+**Aggiornamento:** scarica l'APK qui sotto e aprilo dal telefono. Si installa sopra le versioni precedenti, senza perdere modelli e cronologia.
 
 **Requisiti:** Android 8.0 o successivo, telefono ARM a 64 bit, da 160 a 670 MB liberi per il modello. Internet serve solo per scaricare il modello.

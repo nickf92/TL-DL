@@ -37,6 +37,15 @@ class NotificationContentTest {
     }
 
     @Test
+    fun `the text can be kept out of the notification`() {
+        val content = resultContent(resources, TranscriptionState.Success("Ci vediamo alle otto"), "WhatsApp", showText = false)!!
+
+        assertEquals("Vocale da WhatsApp", content.title)
+        assertEquals("Tocca per leggere il testo", content.text)
+        assertFalse(content.expandable)
+    }
+
+    @Test
     fun `an error shows its message`() {
         val content = resultContent(resources, TranscriptionState.Error(R.string.error_audio_unsupported), "Telegram")!!
 

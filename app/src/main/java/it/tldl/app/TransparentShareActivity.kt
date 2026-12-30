@@ -20,6 +20,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import it.tldl.app.core.audio.AudioCleanupWorker
+import it.tldl.app.core.audio.PlaybackInterruptions
 import it.tldl.app.core.audio.SharedAudioImporter
 import it.tldl.app.core.service.ErrorReason
 import it.tldl.app.core.service.TranscriptionService
@@ -57,6 +58,8 @@ class TransparentShareActivity : ComponentActivity() {
     /** The transcription shown: the only one whose audio the player reads. */
     private val requestId: Long? get() = requestIds.getOrNull(selected)
     private var activeMediaPlayer: android.media.MediaPlayer? = null
+    private var isAudioPlaying by mutableStateOf(false)
+    private val interruptions by lazy { PlaybackInterruptions(this) { pausePlayback() } }
     private var canAskNotifications by mutableStateOf(false)
 
     private val notificationsLauncher = registerForActivityResult(
@@ -125,14 +128,12 @@ class TransparentShareActivity : ComponentActivity() {
                 val state by remember(shownId) { shownId?.let { session.observe(it) } ?: noRequest }.collectAsState()
                 // Every voice message of the share, for the summary line.
                 val batchStates = requestIds.map { id -> (session.observe(id) ?: noRequest).collectAsState().value }
-                var isAudioPlaying by remember { mutableStateOf(false) }
                 var playbackPositionMs by remember { mutableLongStateOf(0L) }
                 var playbackDurationMs by remember { mutableLongStateOf(0L) }
 
                 // Another voice message shown: its own audio, from the start.
                 LaunchedEffect(shownId) {
                     releasePlayer()
-                    isAudioPlaying = false
                     playbackPositionMs = 0L
                     playbackDurationMs = 0L
                 }
@@ -157,7 +158,7 @@ class TransparentShareActivity : ComponentActivity() {
                 // Open the audio as soon as it is there: the slider shows its length before Play.
                 LaunchedEffect(isAudioAvailable, shownId) {
                     if (isAudioAvailable) {
-                        preparedPlayer { isAudioPlaying = false }?.let { player ->
+                        preparedPlayer()?.let { player ->
                             playbackDurationMs = player.duration.toLong()
                         }
                     }
@@ -179,11 +180,7 @@ class TransparentShareActivity : ComponentActivity() {
                     onShareClick = { textToShare ->
                         shareText(textToShare)
                     },
-                    onPlayAudioClick = {
-                        toggleAudioPlayback { playing ->
-                            isAudioPlaying = playing
-                        }
-                    },
+                    onPlayAudioClick = { toggleAudioPlayback() },
                     onSeekAudio = { positionMs ->
                         activeMediaPlayer?.let { player ->
                             try {
@@ -255,17 +252,19 @@ class TransparentShareActivity : ComponentActivity() {
      * slider knows the length and can seek before the first Play. Null while
      * the audio is not there yet or cannot be opened.
      */
-    private fun preparedPlayer(onCompleted: () -> Unit): android.media.MediaPlayer? {
+    private fun preparedPlayer(): android.media.MediaPlayer? {
         activeMediaPlayer?.let { return it }
         val file = requestId?.let { session.audioOf(it) } ?: return null
         return try {
             android.media.MediaPlayer().apply {
+                setAudioAttributes(PlaybackInterruptions.AUDIO_ATTRIBUTES)
                 setDataSource(file.absolutePath)
                 prepare()
                 setOnCompletionListener { finished ->
                     // Back to the start: Play restarts the audio.
                     finished.seekTo(0)
-                    onCompleted()
+                    isAudioPlaying = false
+                    interruptions.stop()
                 }
             }.also { activeMediaPlayer = it }
         } catch (e: Exception) {
@@ -274,30 +273,48 @@ class TransparentShareActivity : ComponentActivity() {
         }
     }
 
-    private fun toggleAudioPlayback(onStateChanged: (Boolean) -> Unit) {
-        val player = preparedPlayer { onStateChanged(false) }
+    private fun toggleAudioPlayback() {
+        val player = preparedPlayer()
         if (player == null) {
             showMessage(R.string.player_error)
-            onStateChanged(false)
             return
         }
 
         try {
             if (player.isPlaying) {
-                player.pause()
-                onStateChanged(false)
+                pausePlayback()
+            } else if (!interruptions.start()) {
+                showMessage(R.string.player_error)
             } else {
                 if (player.currentPosition >= player.duration - 100) {
                     player.seekTo(0)
                 }
                 player.start()
-                onStateChanged(true)
+                isAudioPlaying = true
             }
         } catch (e: Exception) {
             android.util.Log.e("TransparentShareActivity", "Error playing audio file", e)
             showMessage(R.string.player_error)
-            onStateChanged(false)
+            isAudioPlaying = false
+            interruptions.stop()
         }
+    }
+
+    private fun pausePlayback() {
+        if (!isAudioPlaying) return
+        try {
+            activeMediaPlayer?.pause()
+        } catch (e: IllegalStateException) {
+            android.util.Log.e("TransparentShareActivity", "Cannot pause the audio", e)
+        }
+        isAudioPlaying = false
+        interruptions.stop()
+    }
+
+    /** The sheet is no longer on screen: a voice message must not go on where nobody can stop it. */
+    override fun onStop() {
+        super.onStop()
+        pausePlayback()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -320,6 +337,8 @@ class TransparentShareActivity : ComponentActivity() {
             activeMediaPlayer?.release()
         } catch (e: Exception) {}
         activeMediaPlayer = null
+        isAudioPlaying = false
+        interruptions.stop()
     }
 
     /** Back from the settings with a model: the voice messages that needed one start by themselves. */

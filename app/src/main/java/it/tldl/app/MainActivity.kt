@@ -242,6 +242,7 @@ fun SettingsScreen(
     val freeStorageMb by viewModel.freeStorageMb.collectAsState()
     val isCleanerEnabled by viewModel.isTextCleanerEnabled.collectAsState()
     val isHistoryOptIn by viewModel.isHistoryOptInEnabled.collectAsState()
+    val showsNotificationText by viewModel.showsNotificationText.collectAsState()
     val transcriptionLanguage by viewModel.transcriptionLanguage.collectAsState()
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
@@ -569,6 +570,15 @@ fun SettingsScreen(
                         if (!enabled && viewModel.hasSavedHistory()) showDisableHistoryDialog = true
                         else viewModel.toggleHistoryOptIn(enabled)
                     }
+                )
+            }
+
+            item(key = "notification_text_switch") {
+                SwitchSetting(
+                    title = stringResource(R.string.settings_notification_text),
+                    description = stringResource(R.string.settings_notification_text_description),
+                    checked = showsNotificationText,
+                    onCheckedChange = { viewModel.setShowsNotificationText(it) }
                 )
             }
 

@@ -1,7 +1,19 @@
 package it.tldl.app.core.service
 
+import android.content.Context
 import android.content.res.Resources
 import it.tldl.app.R
+
+/** Whether the notification of a result shows the transcription, or only says that it is ready. */
+object NotificationText {
+    private const val KEY_SHOWN = "notification_shows_text"
+
+    private fun prefs(context: Context) = context.getSharedPreferences("tldl_prefs", Context.MODE_PRIVATE)
+
+    fun isShown(context: Context): Boolean = prefs(context).getBoolean(KEY_SHOWN, true)
+
+    fun setShown(context: Context, shown: Boolean) = prefs(context).edit().putBoolean(KEY_SHOWN, shown).apply()
+}
 
 /** Title and text of the transcription notification. [expandable]: long text shown in full. */
 internal data class NotificationContent(
@@ -23,14 +35,24 @@ private fun inProgress(resources: Resources, text: String) =
 
 /**
  * The notification of a finished request: the app the audio came from as title (the app name
- * is already in the header), the transcription as text. Null when there is no result to show.
+ * is already in the header), the transcription as text, unless [showText] is off. Null when there
+ * is no result to show.
  */
-internal fun resultContent(resources: Resources, state: TranscriptionState?, sourceApp: String?): NotificationContent? = when (state) {
+internal fun resultContent(
+    resources: Resources,
+    state: TranscriptionState?,
+    sourceApp: String?,
+    showText: Boolean = true,
+): NotificationContent? = when (state) {
     is TranscriptionState.Success -> NotificationContent(
         title = sourceApp?.let { resources.getString(R.string.voice_message_from, it) }
             ?: resources.getString(R.string.transcription_done_title),
-        text = state.text.ifBlank { resources.getString(R.string.sheet_no_speech_title) },
-        expandable = true,
+        text = when {
+            state.text.isBlank() -> resources.getString(R.string.sheet_no_speech_title)
+            showText -> state.text
+            else -> resources.getString(R.string.transcription_done_hidden_text)
+        },
+        expandable = showText,
     )
     is TranscriptionState.Error -> NotificationContent(
         resources.getString(R.string.sheet_failed_title), resources.getString(state.message)

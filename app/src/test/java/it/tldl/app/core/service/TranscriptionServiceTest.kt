@@ -1,5 +1,6 @@
 package it.tldl.app.core.service
 
+import android.app.Notification
 import android.app.NotificationManager
 import android.content.Intent
 import android.os.Looper
@@ -19,6 +20,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import java.io.File
 
@@ -109,5 +111,32 @@ class TranscriptionServiceTest {
 
         TranscriptionService.dismissResult(service, id)
         assertEquals(0, notifications(service).size)
+    }
+
+    private fun finishedNotification(): Notification {
+        session.submit { audio() }
+        val service = startedService()
+        gate.complete(Unit)
+        shadowOf(Looper.getMainLooper()).idle()
+        return notifications(service).single()
+    }
+
+    @Test
+    fun `the result stays on this phone`() {
+        val result = finishedNotification()
+
+        assertEquals("fatto", result.extras.getCharSequence(Notification.EXTRA_TEXT).toString())
+        assertTrue(result.flags and Notification.FLAG_LOCAL_ONLY != 0)
+    }
+
+    @Test
+    fun `with the text turned off no part of the notification has it`() {
+        NotificationText.setShown(RuntimeEnvironment.getApplication(), false)
+
+        val extras = finishedNotification().extras
+
+        assertEquals("Tocca per leggere il testo", extras.getCharSequence(Notification.EXTRA_TEXT).toString())
+        @Suppress("DEPRECATION")
+        assertFalse(extras.keySet().any { extras.get(it).toString().contains("fatto") })
     }
 }
