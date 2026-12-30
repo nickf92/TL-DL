@@ -101,7 +101,8 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     private val _transcriptionLanguage = MutableStateFlow(modelManager.getTranscriptionLanguage())
     val transcriptionLanguage = _transcriptionLanguage.asStateFlow()
 
-    private val _hasActiveSTTModel = MutableStateFlow(true)
+    /** Null until the phone has been checked. */
+    private val _hasActiveSTTModel = MutableStateFlow<Boolean?>(null)
     val hasActiveSTTModel = _hasActiveSTTModel.asStateFlow()
 
     private val prefs = application.getSharedPreferences("tldl_prefs", android.content.Context.MODE_PRIVATE)
@@ -113,7 +114,9 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         _isTextCleanerEnabled.value = modelManager.isTextCleanerEnabled()
         _isHistoryOptInEnabled.value = prefs.getBoolean("enable_history_opt_in", false)
         refreshModels()
-        modelManager.getAvailableModels().forEach { followDownload(it) }
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { modelManager.getAvailableModels() }.forEach { followDownload(it) }
+        }
         loadHistory()
     }
 
@@ -165,15 +168,18 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
             try {
                 val repo = it.tldl.app.core.database.HistoryRepository.getInstance(getApplication())
                 repo.isOptInEnabled = _isHistoryOptInEnabled.value
-                try {
-                    repo.saveSessionTranscriptions()
-                } catch (e: kotlinx.coroutines.CancellationException) {
-                    throw e
-                } catch (t: Throwable) {
-                    // The saved history is shown anyway; those in memory are tried again next time.
-                    Log.e("SettingsViewModel", "Failed to save the transcriptions in memory", t)
+                // Opens the encrypted database the first time.
+                val flow = withContext(Dispatchers.IO) {
+                    try {
+                        repo.saveSessionTranscriptions()
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
+                    } catch (t: Throwable) {
+                        // The saved history is shown anyway; those in memory are tried again next time.
+                        Log.e("SettingsViewModel", "Failed to save the transcriptions in memory", t)
+                    }
+                    repo.getHistoryFlow()
                 }
-                val flow = repo.getHistoryFlow()
                 _historyAvailability.value =
                     if (_isHistoryOptInEnabled.value) repo.availability.value
                     else it.tldl.app.core.database.HistoryAvailability.AVAILABLE
@@ -191,7 +197,6 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
             try {
                 val repo = it.tldl.app.core.database.HistoryRepository.getInstance(getApplication())
                 repo.deleteTranscription(id)
-                loadHistory()
             } catch (t: Throwable) {
                 Log.e("SettingsViewModel", "Failed to delete history item", t)
             }
@@ -219,64 +224,77 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
             try {
                 val repo = it.tldl.app.core.database.HistoryRepository.getInstance(getApplication())
                 repo.clearAllTranscriptions()
-                loadHistory()
             } catch (t: Throwable) {
                 Log.e("SettingsViewModel", "Failed to clear history", t)
             }
         }
     }
 
+    private var refreshJob: kotlinx.coroutines.Job? = null
+
     fun refreshModels() {
-        viewModelScope.launch {
-            val available = modelManager.getAvailableModels()
-            val activeSTT = modelManager.getActiveModel()
-            val activeCleanerId = modelManager.getSelectedTextCleanerId()
-            val totalRam = RamCalculator.getTotalRamMb(getApplication())
-            val offered = available.filter { it.category == ModelCategory.TRANSCRIPTION && !it.isReplaced }
-            val recommended = RamCalculator.bestModel(offered, totalRam)
-            _freeStorageMb.value = getApplication<Application>().filesDir.usableSpace / (1024 * 1024)
-
-            _selectedTextCleanerId.value = activeCleanerId
-            _hasActiveSTTModel.value = activeSTT != null && modelManager.isModelDownloaded(activeSTT.id)
-
-            val allStates = available.map { info ->
-                val downloaded = modelManager.isModelDownloaded(info.id)
-                val isSelected = if (info.category == ModelCategory.TRANSCRIPTION) {
-                    downloaded && activeSTT?.id == info.id
-                } else {
-                    downloaded && activeCleanerId == info.id
-                }
-                ModelItemState(
-                    info = info,
-                    isDownloaded = downloaded,
-                    isSelected = isSelected,
-                    isSafe = RamCalculator.suitsDevice(info, totalRam),
-                    isRecommended = info.id == recommended?.id
-                ).withDownload(downloads[info.id])
+        // A newer refresh replaces the one under way: an older result never overwrites it.
+        refreshJob?.cancel()
+        refreshJob = viewModelScope.launch {
+            val (states, cleanerId, freeMb) = withContext(Dispatchers.IO) {
+                val cleanerId = modelManager.getSelectedTextCleanerId()
+                val freeMb = getApplication<Application>().filesDir.usableSpace / (1024 * 1024)
+                Triple(readModels(cleanerId), cleanerId, freeMb)
             }
+            _freeStorageMb.value = freeMb
+            _selectedTextCleanerId.value = cleanerId
 
+            val allStates = states.map { it.withDownload(downloads[it.info.id]) }
             _transcriptionModels.value = allStates.filter { it.info.category == ModelCategory.TRANSCRIPTION && it.isOffered }
             _cleaningModels.value = allStates.filter { it.info.category == ModelCategory.TEXT_CLEANING }
+            _hasActiveSTTModel.value = allStates.any { it.info.category == ModelCategory.TRANSCRIPTION && it.isSelected }
         }
     }
 
+    /** Every model of the catalog as it is on the phone. Reads the disk. */
+    private fun readModels(activeCleanerId: String): List<ModelItemState> {
+        val available = modelManager.getAvailableModels()
+        val activeSTT = modelManager.getActiveModel()
+        val totalRam = RamCalculator.getTotalRamMb(getApplication())
+        val offered = available.filter { it.category == ModelCategory.TRANSCRIPTION && !it.isReplaced }
+        val recommended = RamCalculator.bestModel(offered, totalRam)
+        return available.map { info ->
+            val downloaded = modelManager.isModelDownloaded(info.id)
+            val activeId = if (info.category == ModelCategory.TRANSCRIPTION) activeSTT?.id else activeCleanerId
+            ModelItemState(
+                info = info,
+                isDownloaded = downloaded,
+                isSelected = downloaded && activeId == info.id,
+                isSafe = RamCalculator.suitsDevice(info, totalRam),
+                isRecommended = info.id == recommended?.id
+            )
+        }
+    }
+
+    private suspend fun isDownloaded(modelId: String): Boolean =
+        withContext(Dispatchers.IO) { modelManager.isModelDownloaded(modelId) }
+
     fun selectModel(modelId: String) {
-        if (modelManager.isModelDownloaded(modelId)) {
-            modelManager.setSelectedModel(modelId)
-            refreshModels()
+        viewModelScope.launch {
+            if (isDownloaded(modelId)) {
+                modelManager.setSelectedModel(modelId)
+                refreshModels()
+            }
         }
     }
 
     fun selectTextCleaner(cleanerId: String) {
-        if (cleanerId == "rules" || modelManager.isModelDownloaded(cleanerId)) {
-            modelManager.setSelectedTextCleanerId(cleanerId)
-            refreshModels()
+        viewModelScope.launch {
+            if (cleanerId == "rules" || isDownloaded(cleanerId)) {
+                modelManager.setSelectedTextCleanerId(cleanerId)
+                refreshModels()
+            }
         }
     }
 
     fun deleteModel(modelId: String) {
         viewModelScope.launch {
-            modelManager.deleteModel(modelId)
+            withContext(Dispatchers.IO) { modelManager.deleteModel(modelId) }
             refreshModels()
         }
     }
@@ -307,13 +325,15 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         getApplication<Application>().getSystemService(ConnectivityManager::class.java)?.isActiveNetworkMetered ?: true
 
     fun downloadModel(model: ModelInfo) {
-        if (modelManager.isModelDownloaded(model.id)) return
-        // KEEP: asking again never restarts a download under way.
-        workManager.enqueueUniqueWork(
-            ModelDownloadWorker.uniqueWorkName(model.id),
-            ExistingWorkPolicy.KEEP,
-            ModelDownloadWorker.request(model.id)
-        )
+        viewModelScope.launch {
+            if (isDownloaded(model.id)) return@launch
+            // KEEP: asking again never restarts a download under way.
+            workManager.enqueueUniqueWork(
+                ModelDownloadWorker.uniqueWorkName(model.id),
+                ExistingWorkPolicy.KEEP,
+                ModelDownloadWorker.request(model.id)
+            )
+        }
     }
 
     /** Stops the download and frees the space it took. */

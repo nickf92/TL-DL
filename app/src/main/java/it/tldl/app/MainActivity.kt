@@ -413,9 +413,10 @@ fun SettingsScreen(
         )
     }
 
+    // The order of the sections depends on it: nothing to show until it is known, a moment later.
+    val hasModel = viewModel.hasActiveSTTModel.collectAsState().value ?: return
     // Decided on arrival: the sections do not move while a model downloads.
-    val isFirstModel = rememberSaveable { !viewModel.hasActiveSTTModel.value }
-    val hasModel by viewModel.hasActiveSTTModel.collectAsState()
+    val isFirstModel = rememberSaveable { !hasModel }
 
     fun LazyListScope.modelItems() {
         item(key = "section_models") { SettingsSection(stringResource(R.string.settings_section_models)) }
@@ -604,7 +605,7 @@ fun HistoryScreen(
     val filteredItems = remember(historyItems, searchQuery, pendingDeletes) {
         visibleHistory(historyItems, searchQuery, pendingDeletes)
     }
-    val notice = homeNotice(hasActiveSTTModel, isHistoryOptIn, historyAvailability)
+    val notice = homeNotice(hasActiveSTTModel != false, isHistoryOptIn, historyAvailability)
 
     /** Hides [item] at once and deletes it when the snackbar goes without an undo. */
     fun deleteWithUndo(item: TranscriptionEntity) {
