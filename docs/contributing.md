@@ -50,6 +50,7 @@ it.tldl.app/
     ├── TranscriptionBottomSheet.kt # Interfaccia Compose in sovraimpressione
     ├── HistoryHome.kt            # Parti della home e della cronologia
     ├── SettingsParts.kt          # Parti delle impostazioni
+    ├── About.kt                  # Informazioni: versione, codice e licenze
     └── theme/                    # Tema Material 3, colori e scelte dell'utente (Appearance)
 ```
 

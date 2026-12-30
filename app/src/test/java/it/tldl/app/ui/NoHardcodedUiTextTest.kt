@@ -16,6 +16,7 @@ class NoHardcodedUiTextTest {
         "ui/TranscriptionBottomSheet.kt",
         "ui/HistoryHome.kt",
         "ui/SettingsParts.kt",
+        "ui/About.kt",
         "ui/Wordmark.kt",
         "ui/ShareBatch.kt",
         "core/service/NotificationContent.kt",
