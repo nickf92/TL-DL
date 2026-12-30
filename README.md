@@ -30,7 +30,7 @@ I messaggi vocali nelle app di messaggistica sono comodi da inviare, ma spesso s
 - 🔇 **Voice Activity Detection:** Silero VAD (incluso nell'APK) elimina i silenzi prima del riconoscimento: niente parole tagliate a metà e niente frasi inventate da Whisper sul silenzio.
 - 🎵 **Pipeline Audio Adattiva:** Decodifica hardware ad alte prestazioni con `Android MediaCodec` (Opus, AAC, MP3) per minimizzare le dimensioni dell'APK e l'uso di batteria, che legge tutti i formati dei vocali (Opus/OGG, AAC/M4A, MP3, AMR, WAV, FLAC) senza librerie esterne.
 - 🔐 **Persistenza & Cronologia Opt-in Cifrata:** Di default le trascrizioni risiedono solo nella memoria volatile (RAM). È possibile abilitare la cronologia locale cifrata con **Room**, **SQLCipher** e chiavi hardware via **Android KeyStore (AES-256)**.
-- 🎨 **Material You & AMOLED Dark Mode:** Interfaccia moderna con colori dinamici sincronizzati con lo sfondo del sistema e modalità scura a contrasto elevato per schermi OLED.
+- 🎨 **Material You & AMOLED Dark Mode:** Interfaccia moderna con colori dinamici sincronizzati con lo sfondo del sistema e modalità scura a contrasto elevato per schermi OLED. Tema (sistema, chiaro o scuro) e colori si scelgono nelle impostazioni.
 - 🧹 **Pulizia del testo (opzionale):** un cleaner a regole toglie le esitazioni (es. "ehm") e sistema spazi e maiuscole. Whisper e Parakeet producono già testo punteggiato.
 
 ### Pianificate
